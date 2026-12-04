@@ -1,5 +1,6 @@
 import type { ApiResponse, Customer, Driver, UserRole } from '../types'
 import { profileToUser, type FetchProfile, type ProfileResult } from './serverProfile'
+import type { SocialCredential } from './socialSignIn'
 
 type PortalRole = Extract<UserRole, 'customer' | 'driver'>
 
@@ -28,6 +29,8 @@ type SessionResult = {
 export interface ManagedAuthClient {
   auth: {
     signInWithPassword(input: { email: string; password: string }): Promise<AuthResult>
+    /** F8: Apple / Google ID token from the native sign-in sheet (nonce = raw value). */
+    signInWithIdToken(input: { provider: 'apple' | 'google'; token: string; nonce?: string }): Promise<AuthResult>
     signUp(input: {
       email: string
       password: string
@@ -43,7 +46,11 @@ export interface ManagedAuthClient {
 export type AuthPayload = {
   user: Customer | Driver
   token: string
+  /** F8: a brand-new Google / Apple account — what to prefill on “Finish setting up”. */
+  setup?: SetupHint
 }
+
+export type SetupHint = { role: PortalRole; firstName: string; lastName: string }
 
 export type RegistrationInput = {
   email: string
@@ -88,6 +95,10 @@ export function createAuthService(client: ManagedAuthClient, { fetchProfile }: A
   async function confirmServerRole(accessToken: string, requestedRole: PortalRole): Promise<RoleCheck> {
     const result = await fetchProfile(accessToken)
     if (!result.ok) return { ok: false, error: roleCheckError(result) }
+    // F8: a new Google / Apple account picks customer or driver on “Finish setting up”.
+    if (result.profile.needsSetup && (result.profile.role === 'customer' || result.profile.role === 'driver')) {
+      return { ok: true, user: profileToUser(result.profile) }
+    }
     const role = result.profile.role
     if (role === 'admin') return { ok: false, error: 'This is an AID admin account. Use the AID admin site.' }
     if (role !== 'customer' && role !== 'driver') return { ok: false, error: 'This account does not have an AID customer or driver role.' }
@@ -122,6 +133,33 @@ export function createAuthService(client: ManagedAuthClient, { fetchProfile }: A
         return { success: false, error: checked.error }
       }
       return { success: true, data: { user: checked.user, token: data.session.access_token } }
+    } catch (error) {
+      return { success: false, error: unexpectedAuthError(error) }
+    }
+  }
+
+  /**
+   * F8: sign in (or create an account) with an Apple / Google ID token. Existing accounts get the same
+   * server role check as email sign-in; new ones come back with needsSetup + a prefill hint.
+   */
+  async function socialSignIn(requestedRole: PortalRole, credential: SocialCredential): Promise<ApiResponse<AuthPayload>> {
+    try {
+      const { data, error } = await client.auth.signInWithIdToken({ provider: credential.provider, token: credential.idToken, nonce: credential.nonce })
+      if (error) return { success: false, error: error.message }
+      if (!data.user || !data.session) return { success: false, error: 'Unable to start a secure session.' }
+      const checked = await confirmServerRole(data.session.access_token, requestedRole)
+      if (!checked.ok) {
+        await client.auth.signOut(LOCAL_ONLY)
+        return { success: false, error: checked.error }
+      }
+      const metadata = data.user.user_metadata || {}
+      const fullName = typeof metadata.full_name === 'string' ? metadata.full_name.trim() : ''
+      const setup: SetupHint | undefined = checked.user.needsSetup ? {
+        role: requestedRole,
+        firstName: credential.givenName || (typeof metadata.given_name === 'string' ? metadata.given_name : '') || fullName.split(' ')[0] || '',
+        lastName: credential.familyName || (typeof metadata.family_name === 'string' ? metadata.family_name : '') || fullName.split(' ').slice(1).join(' '),
+      } : undefined
+      return { success: true, data: { user: checked.user, token: data.session.access_token, ...(setup ? { setup } : {}) } }
     } catch (error) {
       return { success: false, error: unexpectedAuthError(error) }
     }
@@ -227,5 +265,5 @@ export function createAuthService(client: ManagedAuthClient, { fetchProfile }: A
     await client.auth.signOut(LOCAL_ONLY)
   }
 
-  return { signIn, register, restore, requestPasswordReset, updatePassword, signOut }
+  return { signIn, socialSignIn, register, restore, requestPasswordReset, updatePassword, signOut }
 }

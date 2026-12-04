@@ -69,6 +69,8 @@ export interface UserBase {
   createdAt: Date
   /** Terms + Privacy acceptance from the server (GET /api/me). Missing = unknown, never assumed. */
   legal?: import('../lib/legal').LegalStatus
+  /** F8: signed in with Google / Apple but hasn't chosen a role, added a phone or agreed to the Terms. */
+  needsSetup?: boolean
 }
 
 // Customer Profile

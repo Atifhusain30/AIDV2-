@@ -13,6 +13,8 @@ import { useAuthStore } from '../../store/useAuthStore'
 import { legalVersionFor, PROVIDER_AGREEMENT_URL } from '../../lib/legal'
 import { normalizeUsPhone, PHONE_ERROR } from '../../lib/phone'
 import LegalConsentCheckbox from '../legal/LegalConsentCheckbox'
+import SocialSignInButtons from './SocialSignInButtons'
+import { availableSocialProviders, type SocialProvider } from '../../auth/socialSignIn'
 
 type PortalRole = 'customer' | 'driver'
 
@@ -50,7 +52,16 @@ export default function AuthPortal({ role, onLoginSuccess, onSwitchRole }: AuthP
   const [agreed, setAgreed] = useState(false)
   const ids = { first: useId(), last: useId(), phone: useId(), email: useId(), password: useId(), message: useId() }
 
-  const { customerLogin, customerRegister, driverLogin, driverRegister, requestPasswordReset, isLoading, error, notice, clearError } = useAuthStore()
+  const { customerLogin, customerRegister, driverLogin, driverRegister, requestPasswordReset, socialLogin, isLoading, error, notice, clearError } = useAuthStore()
+  // F8: Continue with Apple / Google (only the providers configured for this build and platform).
+  const [socialProviders] = useState(() => availableSocialProviders())
+  const [socialBusy, setSocialBusy] = useState<SocialProvider | null>(null)
+  const handleSocial = async (provider: SocialProvider) => {
+    setSocialBusy(provider)
+    const ok = await socialLogin(role === 'driver' ? 'driver' : 'customer', provider)
+    setSocialBusy(null)
+    if (ok) onLoginSuccess()
+  }
 
   const isDriver = role === 'driver'
   const copy = COPY[role]
@@ -125,6 +136,8 @@ export default function AuthPortal({ role, onLoginSuccess, onSwitchRole }: AuthP
               <h1>{heading.title}</h1>
               <p>{heading.text}</p>
             </div>
+
+            <SocialSignInButtons providers={socialProviders} busy={socialBusy} disabled={isLoading} onSelect={(provider) => void handleSocial(provider)} />
 
             <form className="auth__form" onSubmit={handleSubmit}>
               <AnimatePresence initial={false}>

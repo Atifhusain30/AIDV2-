@@ -20,6 +20,11 @@ const config: CapacitorConfig = {
     webContentsDebuggingEnabled: false // Set to true for development
   },
   plugins: {
+    // F8: Sign in with Apple + Google only. Facebook/Twitter SDKs are not bundled at all.
+    SocialLogin: {
+      providers: { google: true, apple: true, facebook: false, twitter: false },
+      logLevel: 1
+    },
     // Status bar configuration
     StatusBar: {
       // Light icons remain legible against the app's dark native chrome.

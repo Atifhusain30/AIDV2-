@@ -124,6 +124,7 @@ import { BookingDetailModal } from './components/modals'
 import LocationConfirmModal from './components/modals/LocationConfirmModal'
 import ReceiptModal from './components/modals/ReceiptModal'
 import LegalConsentGate from './components/legal/LegalConsentGate'
+import FinishSetupScreen from './components/auth/FinishSetupScreen'
 
 // Customer App Component
 function CustomerApp() {
@@ -432,7 +433,8 @@ function App() {
   // server (GET /api/me) at sign-in / app start — never taken from anything saved on the phone (E6).
   const userRole = user?.role
   useEffect(() => {
-    if (!token || !user) return
+    // F8: nothing to load until a new Google / Apple account has finished setting up.
+    if (!token || !user || user.needsSetup) return
     let cancelled = false
 
     void (async () => {
@@ -492,6 +494,9 @@ function App() {
       </main>
     )
   }
+
+  // F8: a new Google / Apple account picks customer or driver, adds a phone and agrees to the Terms first.
+  if (isAuthenticated && user?.needsSetup) return <FinishSetupScreen />
 
   // Mode selection screen
   if (appMode === 'select') {

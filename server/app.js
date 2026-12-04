@@ -87,10 +87,20 @@ const cleanLocation = (location) => ({ address: location.address.trim().slice(0,
 
 
 /** GET /api/me body: the profile (raw acceptance columns replaced by the `legal` status) + email. */
+/**
+ * F8: an account made by Google / Apple sign-in starts with no phone and no Terms acceptance; the app
+ * shows "Finish setting up" until POST /api/me/finish-setup completes it.
+ */
+function needsSetup(profile) {
+  return ['customer', 'driver'].includes(profile.role) && !normalizeUsPhone(profile.phone) && !profile.legalAcceptedVersion;
+}
+
 function meResponse(profile, identity) {
   const { legalAcceptedVersion: _version, legalAcceptedAt: _at, ...rest } = profile;
-  return { ...rest, email: (identity && identity.email) || '', legal: legalStatus(profile) };
+  return { ...rest, email: (identity && identity.email) || '', legal: legalStatus(profile), needsSetup: needsSetup(profile) };
 }
+
+const cleanName = (value) => (typeof value === 'string' ? value.replace(/\s+/g, ' ').trim().slice(0, 50) : '');
 
 function validCoordinates(location) {
   return Boolean(location) && Number.isFinite(location.lat) && location.lat >= -90 && location.lat <= 90 &&
@@ -260,6 +270,26 @@ a{display:inline-block;margin-top:18px;padding:14px 22px;border-radius:14px;back
       if (refused) return res.status(refused.status).json({ error: refused.error, ...(refused.code ? { code: refused.code } : {}) });
       const profile = await repository.recordLegalAcceptance(req.auth.identity.id, version);
       if (!profile) return res.status(404).json({ error: 'Profile not found' });
+      res.json(meResponse(profile, req.auth.identity));
+    } catch (error) { next(error); }
+  });
+  // F8: one-time setup after Google / Apple sign-in — role (which app they signed in from), name,
+  // dialable phone, and the same Terms + 18+ acceptance as the email sign-up.
+  app.post('/api/me/finish-setup', authenticate, limit.accountChange, async (req, res, next) => {
+    try {
+      if (!needsSetup(req.auth.profile)) return res.status(409).json({ error: 'This account is already set up.', code: 'setup_not_needed' });
+      const role = req.body.role;
+      if (role !== 'customer' && role !== 'driver') return res.status(400).json({ error: 'Choose customer or driver.' });
+      const firstName = cleanName(req.body.firstName);
+      const lastName = cleanName(req.body.lastName);
+      if (!firstName) return res.status(400).json({ error: 'Enter your first name.', code: 'invalid_name' });
+      const phone = normalizeUsPhone(req.body.phone);
+      if (!phone) return res.status(400).json({ error: PHONE_ERROR, code: 'invalid_phone' });
+      const version = currentVersionFor(role);
+      const refused = checkAcceptance(req.body, version);
+      if (refused) return res.status(refused.status).json({ error: refused.error, ...(refused.code ? { code: refused.code } : {}) });
+      const profile = await repository.finishSetup(req.auth.identity.id, { role, firstName, lastName, phone, version });
+      if (!profile) return res.status(409).json({ error: 'This account is already set up.', code: 'setup_not_needed' });
       res.json(meResponse(profile, req.auth.identity));
     } catch (error) { next(error); }
   });

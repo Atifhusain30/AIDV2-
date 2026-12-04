@@ -8,7 +8,8 @@ import { create } from 'zustand'
 import type { Customer, Driver, AuthState, UserRole } from '../types'
 import { managedAuth, clearStoredSession } from '../auth/supabase'
 import { clearSessionIfFreshInstall } from '../auth/freshInstall'
-import type { AuthPayload } from '../auth/authService'
+import type { AuthPayload, SetupHint } from '../auth/authService'
+import { getSocialCredential, type SocialProvider } from '../auth/socialSignIn'
 import { claimDeviceFor, resetUserState, signOut } from '../auth/signOut'
 import { removeLegacyKeys, wipeLocalUserData } from '../auth/deviceData'
 import { useAppStore } from './useAppStore'
@@ -22,6 +23,10 @@ interface AuthStore extends AuthState {
   customerRegister: (email: string, password: string, firstName: string, lastName: string, phone: string, acceptedLegalVersion?: string) => Promise<boolean>
   driverLogin: (email: string, password: string) => Promise<boolean>
   driverRegister: (email: string, password: string, firstName: string, lastName: string, phone: string, acceptedLegalVersion?: string) => Promise<boolean>
+  /** F8: Continue with Apple / Google from the customer or driver sign-in screen. */
+  socialLogin: (role: 'customer' | 'driver', provider: SocialProvider) => Promise<boolean>
+  /** F8: prefill for “Finish setting up” (which app they came from, name from Apple / Google). */
+  setupHint: SetupHint | null
   requestPasswordReset: (email: string) => Promise<boolean>
   continueAsGuest: () => boolean
   restoreSession: () => Promise<void>
@@ -43,7 +48,7 @@ removeLegacyKeys()
  */
 function signedIn(payload: AuthPayload) {
   claimDeviceFor(payload.user)
-  return { isAuthenticated: true, user: payload.user, token: payload.token, isLoading: false, error: null }
+  return { isAuthenticated: true, user: payload.user, token: payload.token, isLoading: false, error: null, setupHint: payload.setup ?? null }
 }
 
 export const useAuthStore = create<AuthStore>()((set, get) => ({
@@ -53,6 +58,25 @@ export const useAuthStore = create<AuthStore>()((set, get) => ({
   isLoading: false,
   error: null,
   notice: null,
+  setupHint: null,
+
+  socialLogin: async (role, provider) => {
+    set({ isLoading: true, error: null, notice: null })
+    try {
+      const credential = await getSocialCredential(provider)
+      if (!credential) { set({ isLoading: false }); return false } // closed the Apple / Google sheet
+      const result = await managedAuth.socialSignIn(role, credential)
+      if (result.success && result.data) {
+        set(signedIn(result.data))
+        return true
+      }
+      set({ isLoading: false, error: result.error || 'Sign-in failed' })
+    } catch {
+      const name = provider === 'apple' ? 'Apple' : 'Google'
+      set({ isLoading: false, error: `Couldn't sign in with ${name}. Check your connection and try again, or use email.` })
+    }
+    return false
+  },
 
   customerLogin: async (email, password) => {
     set({ isLoading: true, error: null, notice: null })

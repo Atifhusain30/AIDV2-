@@ -346,6 +346,45 @@ class PostgresRepository {
     return result.rows[0] ? this.getProfile(userId) : null;
   }
 
+  /**
+   * F8: one-time setup for an account created by Google / Apple sign-in (no phone, no Terms yet).
+   * In one transaction: re-check the account is still un-set-up and has no history, then save the
+   * chosen role, name, phone and the Terms acceptance. Returns null when setup isn't allowed.
+   */
+  async finishSetup(userId, { role, firstName, lastName, phone, version }) {
+    const client = await this.pool.connect();
+    try {
+      await client.query('begin');
+      const current = await client.query(
+        `select role, phone, legal_accepted_version from public.profiles where id = $1::uuid for update`, [userId]);
+      const row = current.rows[0];
+      const history = await client.query(`
+        select (select count(*) from public.bookings where customer_id = $1::uuid or driver_id = $1::uuid)
+             + (select count(*) from public.driver_documents where driver_id = $1::uuid) as n`, [userId]);
+      if (!row || row.legal_accepted_version || !['customer', 'driver'].includes(row.role) || Number(history.rows[0].n) > 0
+          || /\d{10}/.test(String(row.phone || '').replace(/\D/g, ''))) {
+        await client.query('rollback');
+        return null;
+      }
+      await client.query(`
+        update public.profiles set role = $2::text, first_name = $3::text, last_name = $4::text, phone = $5::text,
+          legal_accepted_version = $6::text, legal_accepted_at = now(), age_confirmed_at = coalesce(age_confirmed_at, now())
+        where id = $1::uuid`, [userId, role, firstName, lastName, phone, version]);
+      if (role === 'driver') {
+        await client.query('insert into public.driver_profiles (profile_id) values ($1::uuid) on conflict (profile_id) do nothing', [userId]);
+      } else {
+        await client.query('delete from public.driver_profiles where profile_id = $1::uuid', [userId]);
+      }
+      await client.query('commit');
+    } catch (error) {
+      await client.query('rollback').catch(() => {});
+      throw error;
+    } finally {
+      client.release();
+    }
+    return this.getProfile(userId);
+  }
+
   /** Terms + Privacy accepted (version checked by the caller); the first 18+ confirmation is kept. */
   async recordLegalAcceptance(userId, version) {
     const result = await this.pool.query(`

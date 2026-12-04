@@ -27,12 +27,21 @@ function buildHarness(stripe = null, accountAdmin = null) {
     legacyVehicleDriverToken: { id: 'driver-5', role: 'driver', status: 'active', verificationStatus: 'verified', credentialsValidUntil: '2099-01-01', isOnline: true,
       driverVehicle: { make: 'Ford', model: 'F-550', year: null, color: 'White', plate: 'TOW-77', plateState: '', equipmentType: '' } },
     pendingDriverToken: { id: 'driver-2', role: 'driver', status: 'active', verificationStatus: 'pending' },
+    // F8: just signed in with Google / Apple — no phone, no Terms acceptance yet.
+    newSocialToken: { id: 'social-1', role: 'customer', status: 'active', firstName: 'Sam', lastName: '', phone: '' },
+    setUpToken: { id: 'setup-1', role: 'customer', status: 'active', firstName: 'Pat', lastName: 'P', phone: '+12145550100', legalAcceptedVersion: '2026-12-04' },
   };
 
   const bookings = new Map();
   const repository = {
     async getProfile(userId) {
       return Object.values(users).find((user) => user.id === userId) || null;
+    },
+    async finishSetup(userId, { role, firstName, lastName, phone, version }) {
+      const user = Object.values(users).find((item) => item.id === userId);
+      if (!user || user.legalAcceptedVersion || user.hasHistory) return null;
+      Object.assign(user, { role, firstName, lastName, phone, legalAcceptedVersion: version, legalAcceptedAt: new Date().toISOString() });
+      return user;
     },
     async updateProfile(userId, patch) {
       const user = Object.values(users).find((item) => item.id === userId);
@@ -264,6 +273,33 @@ test('phone number changes must be a dialable US number and are stored as +1XXXX
   const nameOnly = await patch({ firstName: 'Casey' });
   assert.equal(nameOnly.status, 200);
   assert.equal(nameOnly.body.phone, '+12145550100', 'leaving phone out keeps it');
+});
+
+test('F8 finish setup after Google/Apple sign-in: validated once, sets role + name + phone + Terms', async () => {
+  const { LEGAL_VERSION, PROVIDER_AGREEMENT_VERSION } = require('../legal');
+  const { app } = buildHarness();
+  const me = async (token) => (await request(app).get('/api/me').set('Authorization', `Bearer ${token}`)).body;
+  assert.equal((await me('newSocialToken')).needsSetup, true);
+  assert.equal((await me('setUpToken')).needsSetup, false);
+  const finish = (body, token = 'newSocialToken') => request(app).post('/api/me/finish-setup').set('Authorization', `Bearer ${token}`).send(body);
+  const good = { role: 'driver', firstName: '  Sam  ', lastName: 'Lee', phone: '(214) 555-0123', ageConfirmed: true, version: `${LEGAL_VERSION}+provider-${PROVIDER_AGREEMENT_VERSION}` };
+  assert.equal((await finish({ ...good, role: 'admin' })).status, 400, 'cannot pick admin');
+  assert.equal((await finish({ ...good, phone: '555-0123' })).body.code, 'invalid_phone');
+  assert.equal((await finish({ ...good, firstName: ' ' })).body.code, 'invalid_name');
+  assert.equal((await finish({ ...good, ageConfirmed: false })).status, 400);
+  assert.equal((await finish({ ...good, version: LEGAL_VERSION })).status, 409, 'drivers must accept the Provider Agreement version');
+  const done = await finish(good);
+  assert.equal(done.status, 200);
+  assert.equal(done.body.role, 'driver');
+  assert.equal(done.body.firstName, 'Sam');
+  assert.equal(done.body.phone, '+12145550123');
+  assert.equal(done.body.needsSetup, false);
+  assert.equal(done.body.legal.needsAcceptance, false);
+  const again = await finish({ ...good, role: 'customer' });
+  assert.equal(again.status, 409, 'one time only — cannot be used later to switch roles');
+  assert.equal(again.body.code, 'setup_not_needed');
+  assert.equal((await finish(good, 'setUpToken')).status, 409, 'an account that is already set up cannot use it');
+  assert.equal((await request(app).post('/api/me/finish-setup').send(good)).status, 401);
 });
 
 test('protected endpoints reject missing bearer tokens', async () => {

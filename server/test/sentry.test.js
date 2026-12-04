@@ -2,7 +2,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
 const express = require('express');
-const { sentryOptionsFromEnv, scrubEvent, createErrorReporter, withSentryLogger } = require('../sentry');
+const { sentryOptionsFromEnv, scrubEvent, scrubSpan, createErrorReporter, withSentryLogger } = require('../sentry');
 const { errorHandler } = require('../security');
 
 const DSN = 'https://abc123@o1.ingest.us.sentry.io/42';
@@ -33,6 +33,14 @@ test('events are scrubbed: no contact details, tokens, bodies, query strings, co
   }
   assert.deepEqual(event.user, { id: 'u-1' });
   assert.deepEqual(event.request, { method: 'POST', url: 'https://api/x', headers: { 'user-agent': 'AID/1' } });
+});
+
+test('performance spans are scrubbed too (v11 streams spans, skipping beforeSendTransaction)', () => {
+  assert.equal(typeof sentryOptionsFromEnv({ SENTRY_DSN: DSN }).beforeSendSpan, 'function');
+  const span = scrubSpan({ description: 'GET /api/x?email=casey@example.com', data: { 'url.full': 'https://api/x?token=abc', 'http.query': 'phone=2145550100' }, attributes: { 'db.statement': "select * from profiles where email = 'casey@example.com'" } });
+  const text = JSON.stringify(span);
+  for (const leak of ['casey@example.com', 'token=abc', '2145550100']) assert.equal(text.includes(leak), false, leak);
+  assert.equal(span.description, 'GET /api/x');
 });
 
 test('a 5xx route error is reported with its stack; expected 4xx answers are not', async () => {

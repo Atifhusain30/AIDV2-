@@ -82,6 +82,11 @@ export async function acceptLegal(version: string): Promise<ApiResponse<ApiProfi
   return apiFetch('/me/legal-acceptance', { method: 'POST', body: JSON.stringify({ version, ageConfirmed: true }) })
 }
 
+/** F8: one-time setup after Google / Apple sign-in (server re-checks everything). */
+export async function finishSetup(input: { role: 'customer' | 'driver'; firstName: string; lastName: string; phone: string; version: string }): Promise<ApiResponse<ApiProfile>> {
+  return apiFetch('/me/finish-setup', { method: 'POST', body: JSON.stringify({ ...input, ageConfirmed: true }) })
+}
+
 export async function deleteAccount(): Promise<ApiResponse<void>> {
   return apiFetch('/me', { method: 'DELETE' })
 }
@@ -345,7 +350,7 @@ export function getAuthState() { return { isAuthenticated: false, user: null, to
 
 export const apiService = {
   customerLogin, customerRegister, driverLogin, driverRegister, logout, getAuthState,
-  getProfile, updateProfile, acceptLegal, deleteAccount, listVehicles, createVehicle, updateVehicle, deleteVehicle,
+  getProfile, updateProfile, acceptLegal, finishSetup, deleteAccount, listVehicles, createVehicle, updateVehicle, deleteVehicle,
   listServices, getServiceArea, quoteBooking, createBooking, listBookings, getBooking, updateBookingStatus, getActiveBooking, getDriverActiveBooking,
   listPendingRatings, submitRating, getSupportConfig, createSupportReport, listSupportReports,
   listJobMessages, sendJobMessage, markJobMessagesRead, blockJobParty,

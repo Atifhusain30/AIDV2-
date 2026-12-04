@@ -29,6 +29,10 @@ function createClient(overrides: Record<string, unknown> = {}) {
       data: { user: authUser, session: { access_token: 'access-token' } },
       error: null,
     }),
+    signInWithIdToken: vi.fn().mockResolvedValue({
+      data: { user: { id: 'g-1', email: 'sam@gmail.com', user_metadata: { full_name: 'Sam Lee' } }, session: { access_token: 'google-token' } },
+      error: null,
+    }),
     signUp: vi.fn(),
     signOut: vi.fn().mockResolvedValue({ error: null }),
     getSession: vi.fn(),
@@ -42,6 +46,41 @@ function createClient(overrides: Record<string, unknown> = {}) {
 
 const serverSays = (result: ProfileResult) => vi.fn(async (_token: string) => result)
 const serverRole = (profile: ApiProfile) => serverSays({ ok: true, profile })
+
+const credential = { provider: 'google' as const, idToken: 'id-token', nonce: 'raw-nonce', givenName: null, familyName: null }
+
+describe('F8: Continue with Apple / Google', () => {
+  it('passes the ID token and raw nonce to Supabase; a new account gets “finish setup” with the portal role and name prefilled', async () => {
+    const { client, auth } = createClient()
+    const fresh: ApiProfile = { ...customerProfile, id: 'g-1', email: 'sam@gmail.com', firstName: '', lastName: '', phone: '', needsSetup: true }
+    const service = createAuthService(client, { fetchProfile: serverRole(fresh) })
+    const result = await service.socialSignIn('driver', credential)
+    expect(auth.signInWithIdToken).toHaveBeenCalledWith({ provider: 'google', token: 'id-token', nonce: 'raw-nonce' })
+    expect(result.success).toBe(true)
+    expect(result.data?.user.needsSetup).toBe(true)
+    expect(result.data?.setup).toEqual({ role: 'driver', firstName: 'Sam', lastName: 'Lee' })
+    expect(auth.signOut).not.toHaveBeenCalled()
+  })
+
+  it('an existing account gets the normal role check (wrong app → signed out with the reason)', async () => {
+    const { client, auth } = createClient()
+    const service = createAuthService(client, { fetchProfile: serverRole(customerProfile) })
+    const ok = await service.socialSignIn('customer', { ...credential, provider: 'apple' })
+    expect(ok.success).toBe(true)
+    expect(ok.data?.setup).toBeUndefined()
+    const wrong = await service.socialSignIn('driver', credential)
+    expect(wrong).toEqual({ success: false, error: 'This is a customer account. Switch to customer mode to sign in.' })
+    expect(auth.signOut).toHaveBeenCalledWith({ scope: 'local' })
+  })
+
+  it('a rejected token shows Supabase’s reason and starts no session', async () => {
+    const { client } = createClient({ signInWithIdToken: vi.fn().mockResolvedValue({ data: { user: null, session: null }, error: { message: 'Nonces mismatch' } }) })
+    const fetchProfile = serverRole(customerProfile)
+    const result = await createAuthService(client, { fetchProfile }).socialSignIn('customer', credential)
+    expect(result).toEqual({ success: false, error: 'Nonces mismatch' })
+    expect(fetchProfile).not.toHaveBeenCalled()
+  })
+})
 
 describe('Supabase auth service', () => {
   it('signs a customer in and builds the user from the server profile', async () => {

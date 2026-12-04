@@ -1078,6 +1078,24 @@ a.ui-row:active, .ui-segmented button:active, .choice:active { background: var(-
 .auth__form, .auth__register { display: grid; gap: 16px; }
 .auth__register { overflow: hidden; }
 .auth__split { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+/* F8: Continue with Apple / Google — brand-required looks (Apple white on dark; Google dark with the colour G). */
+.social-auth { display: grid; gap: 10px; margin-bottom: 4px; }
+.social-auth__btn { display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; min-height: 50px; padding: 0 16px; border-radius: var(--aid-radius-md); font-size: var(--aid-fs-base); font-weight: 600; letter-spacing: -.01em; }
+.social-auth__btn:disabled { opacity: .55; }
+.social-auth__btn--apple { border: 1px solid #fff; background: #fff; color: #000; }
+.social-auth__btn--google { border: 1px solid #8e918f; background: #131314; color: #e3e3e3; font-family: Roboto, var(--aid-font, system-ui), sans-serif; }
+.social-auth__divider { display: flex; align-items: center; gap: 12px; margin: 6px 0 2px; color: var(--aid-text-3); font-size: var(--aid-fs-xs); text-transform: uppercase; letter-spacing: .06em; }
+.social-auth__divider::before, .social-auth__divider::after { content: ''; flex: 1; height: 1px; background: var(--aid-line); }
+/* F8: Finish setting up — customer or driver. */
+.setup-roles { display: grid; gap: 10px; margin: 0 0 4px; padding: 0; border: 0; }
+.setup-roles__legend { margin-bottom: 8px; padding: 0; color: var(--aid-text-2); font-size: var(--aid-fs-sm); font-weight: 600; }
+.setup-role { position: relative; display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 12px 14px; border: 1px solid var(--aid-line); border-radius: var(--aid-radius-md); background: var(--aid-surface-1); cursor: pointer; }
+.setup-role.is-selected { border-color: var(--aid-signal-strong); }
+.setup-role input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.setup-role:has(input:focus-visible) { outline: 2px solid var(--aid-signal-strong); outline-offset: 2px; }
+.setup-role__icon { display: grid; flex: none; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--aid-signal-tint); color: var(--aid-signal-strong); }
+.setup-role__text { display: grid; gap: 2px; }
+.setup-role__text small { color: var(--aid-text-3); font-size: var(--aid-fs-sm); }
 .ui-input.auth__input { min-height: 54px; border-color: var(--aid-line-strong); background: var(--aid-surface-1); font-size: max(16px, 1rem); }
 .auth__label-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: -12px 0 -12px; }
 .auth__label-row label { color: var(--aid-text-2); font-size: var(--aid-fs-sm); font-weight: 600; }

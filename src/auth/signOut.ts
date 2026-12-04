@@ -78,7 +78,7 @@ export function signOut(reason: SignOutReason = 'user'): Promise<void> {
     }
     advanceSessionEpoch()
     resetUserState()
-    useAuthStore.setState({ isAuthenticated: false, user: null, token: null, isLoading: false, error: null, notice: NOTICES[reason] })
+    useAuthStore.setState({ isAuthenticated: false, user: null, token: null, isLoading: false, error: null, notice: NOTICES[reason], setupHint: null })
     await safely(() => withTimeout(managedAuth.signOut(), NETWORK_STEP_MS))
     await safely(() => clearStoredSession())
     wipeLocalUserData()
@@ -128,7 +128,7 @@ export function installSessionWatch(auth: Pick<typeof supabase.auth, 'onAuthStat
         advanceSessionEpoch()
         resetUserState()
         wipeLocalUserData({ keepSession: true })
-        useAuthStore.setState({ isAuthenticated: false, user: null, token: null })
+        useAuthStore.setState({ isAuthenticated: false, user: null, token: null, setupHint: null })
         void useAuthStore.getState().restoreSession()
         return
       }

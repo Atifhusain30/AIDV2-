@@ -31,6 +31,8 @@ export interface ApiProfile {
   driverVehicle?: DriverVehicle | null
   /** Terms + Privacy acceptance (server/legal.js). */
   legal?: LegalStatus
+  /** F8: Google / Apple account that hasn't finished setup (no phone, no Terms yet). */
+  needsSetup?: boolean
 }
 
 export type ProfileResult =
@@ -70,6 +72,7 @@ export function profileToUser(profile: ApiProfile): Customer | Driver {
     lastName: profile.lastName || '',
     createdAt: new Date(profile.createdAt || Date.now()),
     ...(isLegalStatus(profile.legal) ? { legal: profile.legal } : {}),
+    ...(profile.needsSetup === true ? { needsSetup: true } : {}),
   }
   if (profile.role === 'driver') {
     return {

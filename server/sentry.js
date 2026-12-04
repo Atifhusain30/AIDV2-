@@ -22,7 +22,9 @@ function sentryOptionsFromEnv(env = process.env) {
     tracesSampleRate: Number.isFinite(rate) && rate >= 0 && rate <= 1 ? rate : production ? 0.1 : 1.0,
     enableLogs: true,
     beforeSend: scrubEvent,
-    beforeSendTransaction: scrubEvent,
+    // @sentry/node v11 streams spans by default (traceLifecycle 'stream'), so transactions aren't
+    // sent as one event — each span is scrubbed here instead.
+    beforeSendSpan: scrubSpan,
     beforeBreadcrumb: scrubBreadcrumb,
     beforeSendLog: scrubLog,
   };
@@ -61,6 +63,23 @@ function scrubEvent(event) {
   }
   if (event.transaction) event.transaction = redactString(String(event.transaction));
   return event;
+}
+
+/** One performance span: no query strings, ids-only URLs, redacted attributes (SQL text keeps no values). */
+function scrubSpan(span) {
+  if (!span || typeof span !== 'object') return span;
+  if (typeof span.description === 'string') span.description = redactString(span.description.split('?')[0]);
+  if (typeof span.name === 'string') span.name = redactString(span.name.split('?')[0]);
+  for (const key of ['data', 'attributes']) {
+    if (span[key] && typeof span[key] === 'object') {
+      const clean = redact(span[key]);
+      for (const [name, value] of Object.entries(clean)) {
+        if (typeof value === 'string' && /url|target|query/i.test(name)) clean[name] = value.split('?')[0];
+      }
+      span[key] = clean;
+    }
+  }
+  return span;
 }
 
 function scrubBreadcrumb(crumb) {
@@ -111,4 +130,4 @@ function withSentryLogger(logger, Sentry) {
   };
 }
 
-module.exports = { sentryOptionsFromEnv, scrubEvent, scrubBreadcrumb, scrubLog, createErrorReporter, withSentryLogger };
+module.exports = { sentryOptionsFromEnv, scrubEvent, scrubSpan, scrubBreadcrumb, scrubLog, createErrorReporter, withSentryLogger };
