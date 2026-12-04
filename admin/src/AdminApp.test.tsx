@@ -25,6 +25,7 @@ vi.mock('./api', () => ({
     updateReport: vi.fn(),
     getReportChat: vi.fn(),
     refundBooking: vi.fn(),
+    listRequests: vi.fn(),
   },
 }))
 
@@ -84,6 +85,7 @@ beforeEach(() => {
   api.getDriver.mockResolvedValue(detail())
   api.listReports.mockImplementation(async (filter) => ({ reports: filter === 'resolved' ? [] : [safetyReport, appReport], counts: { open: 1, in_review: 1, resolved: 0, safetyActive: 1 } }))
   api.getReport.mockResolvedValue(reportDetail())
+  api.listRequests.mockResolvedValue({ waiting: [], unserved: [], driversOnline: 0, expiryMinutes: 15, alertAfterMinutes: 5 })
   api.getReportChat.mockResolvedValue({ bookingId: 'booking-9', messages: [], blocks: [] })
   api.updateReport.mockImplementation(async (_id, change) => reportDetail({ status: change.status || 'open', events: change.note ? [{ id: 'e2', action: 'note_added', fromStatus: null, toStatus: null, note: change.note, actor: { id: 'admin-1', name: 'Zach Admin', role: 'admin' }, createdAt: '2026-10-22T10:00:00Z' }] : [] }))
 })
@@ -510,5 +512,44 @@ describe('AID admin reports inbox (B18)', () => {
   it('offers only the status moves the server allows', () => {
     expect(Object.fromEntries(Object.entries(REPORT_ACTIONS).map(([from, actions]) => [from, actions.map((a) => a.to)])))
       .toEqual({ open: ['in_review', 'resolved'], in_review: ['resolved', 'open'], resolved: ['in_review'] })
+  })
+})
+
+describe('AID admin waiting requests', () => {
+  const minutesAgo = (n: number) => new Date(Date.now() - n * 60_000).toISOString()
+  const customer = { name: 'Casey Customer', phone: '(214) 555-0100' }
+
+  it('lists who is waiting (late ones flagged, with a call link) and who went unserved, with a sidebar count', async () => {
+    api.listRequests.mockResolvedValue({
+      waiting: [
+        { id: 'w1', serviceType: 'towing', serviceName: 'Towing', address: 'Main St, Dallas', createdAt: minutesAgo(7), estimatedPrice: 95, customer },
+        { id: 'w2', serviceType: 'flat_tire', serviceName: 'Flat tire', address: 'Elm St, Dallas', createdAt: minutesAgo(1), estimatedPrice: 79, customer: { name: 'Pat P', phone: '' } },
+      ],
+      unserved: [{ id: 'u1', serviceType: 'lockout', serviceName: 'Locked out', address: 'Oak St, Plano', createdAt: minutesAgo(90), endedAt: minutesAgo(75), reason: 'no_driver_found', customer }],
+      driversOnline: 1, expiryMinutes: 15, alertAfterMinutes: 5,
+    })
+    render(<AdminApp />)
+    const nav = await screen.findByRole('button', { name: /waiting requests/i })
+    await waitFor(() => expect(nav.textContent).toContain('2'))
+    fireEvent.click(nav)
+    expect(await screen.findByRole('heading', { name: 'Waiting requests' })).toBeTruthy()
+    expect((await screen.findByRole('alert')).textContent).toMatch(/1 customer has waited 5\+ minutes/)
+    expect(screen.getByText(/1 verified driver online now/)).toBeTruthy()
+    const waiting = screen.getByRole('table', { name: 'Requests waiting for a driver' })
+    const towRow = within(waiting).getByText('Towing').closest('tr')!
+    expect(towRow.className).toContain('row--safety')
+    expect(within(towRow).getByRole('link', { name: '(214) 555-0100' }).getAttribute('href')).toBe('tel:2145550100')
+    expect(towRow.textContent).toMatch(/7 min.*8 min/)
+    expect(within(waiting).getByText('Flat tire').closest('tr')!.className).not.toContain('row--safety')
+    const unserved = screen.getByRole('table', { name: /went unserved/i })
+    expect(within(unserved).getByText('No driver accepted in time')).toBeTruthy()
+    expect(await seriousA11yViolations()).toEqual([])
+  })
+
+  it('empty states when nobody is waiting', async () => {
+    render(<AdminApp />)
+    fireEvent.click(await screen.findByRole('button', { name: /waiting requests/i }))
+    expect(await screen.findByText('No one is waiting')).toBeTruthy()
+    expect(screen.getByText('Every request found a driver')).toBeTruthy()
   })
 })

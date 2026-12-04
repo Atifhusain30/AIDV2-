@@ -7,6 +7,8 @@ const {
 const { quoteService, PricingError, TOWING } = require('./pricing');
 const { serviceAreaFromEnv, OUTSIDE_SERVICE_AREA_CODE } = require('./serviceArea');
 const { currentVersionFor, legalStatus, checkAcceptance } = require('./legal');
+// Admin "Waiting requests": a request still unaccepted after this many minutes is highlighted for the owner.
+const ADMIN_WAITING_ALERT_MINUTES = 5;
 const { createPayments, PaymentError, DEFAULT_PAYMENT_CONFIG, driverShareCents } = require('./payments');
 const { createPayouts } = require('./payouts');
 const { checkRequest, checkTransition, DEFAULT_REQUEST_EXPIRY_MINUTES } = require('./lifecycle');
@@ -935,6 +937,15 @@ a{display:inline-block;margin-top:18px;padding:14px 22px;border-radius:14px;back
       });
       if (!verification) return res.status(409).json({ error: `A driver who is ${detail.driver.verificationStatus.replace('_', ' ')} cannot be moved to ${rule.to}` });
       res.json(verification);
+    } catch (error) { next(error); }
+  });
+
+  // ---- Admin "Waiting requests": who is waiting for a driver now, and who went unserved (7 days) ----
+  app.get('/api/admin/requests', authenticate, requireAdmin, async (_req, res, next) => {
+    try {
+      await expireStale({}); // close anything overdue first, so the list is current
+      const result = await repository.listRequestsForAdmin({ days: 7 });
+      res.json({ ...result, expiryMinutes: requestExpiryMinutes, alertAfterMinutes: ADMIN_WAITING_ALERT_MINUTES });
     } catch (error) { next(error); }
   });
 

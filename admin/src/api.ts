@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type {
-  AdminProfile, DriverDecision, DriverDetail, DriverSummary, QueueFilter, ReportCategory, ReportChat, ReportCounts, ReportDetail, ReportFilter, ReportStatus, ReportSummary, ReviewDocument,
+  AdminProfile, AdminRequests, DriverDecision, DriverDetail, DriverSummary, QueueFilter, ReportCategory, ReportChat, ReportCounts, ReportDetail, ReportFilter, ReportStatus, ReportSummary, ReviewDocument,
 } from './types'
 
 let client: SupabaseClient | null = null
@@ -204,6 +204,8 @@ export const adminApi = {
     call<ReviewDocument>(`/admin/documents/${encodeURIComponent(documentId)}/review`, { method: 'POST', body: JSON.stringify({ decision, notes }) }),
   decide: (driverId: string, decision: DriverDecision, notes?: string) =>
     call(`/admin/drivers/${encodeURIComponent(driverId)}/decision`, { method: 'POST', body: JSON.stringify({ decision, notes }) }),
+  /** Waiting requests: who is waiting for a driver now, and who went unserved (7 days). */
+  listRequests: () => call<AdminRequests>('/admin/requests'),
   // B18 reports inbox
   listReports: (filter: ReportFilter, category: ReportCategory | '' = '') =>
     call<{ reports: ReportSummary[]; counts: ReportCounts }>(`/admin/reports?status=${encodeURIComponent(filter)}${category ? `&category=${encodeURIComponent(category)}` : ''}`),

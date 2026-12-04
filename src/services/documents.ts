@@ -20,7 +20,7 @@ const MAX_FILE_SIZE = 10 * 1024 * 1024
 export const DOCUMENT_REQUIREMENTS: Record<DriverDocumentType, { label: string; hint: string; requiresExpiration: boolean }> = {
   drivers_license: { label: "Driver's license", hint: 'Front of a valid, unexpired license. All text readable.', requiresExpiration: true },
   identification: { label: 'Government ID', hint: 'Passport, state ID, or other government photo ID.', requiresExpiration: false },
-  insurance: { label: 'Commercial auto insurance', hint: 'Policy page or card that covers business use of your vehicle.', requiresExpiration: true },
+  insurance: { label: 'Commercial auto insurance', hint: 'Policy page or card showing coverage for business use of your vehicle, at least Texas minimum limits. Tow trucks: at least $300,000 liability.', requiresExpiration: true },
   vehicle_registration: { label: 'Vehicle registration', hint: 'Current registration for the vehicle you will drive.', requiresExpiration: true },
 }
 export const REQUIRED_DOCUMENT_TYPES = Object.keys(DOCUMENT_REQUIREMENTS) as DriverDocumentType[]

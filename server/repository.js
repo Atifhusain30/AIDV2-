@@ -654,6 +654,45 @@ class PostgresRepository {
   }
 
   /**
+   * Admin "Waiting requests": open requests nobody has accepted yet (oldest first), requests that went
+   * unserved recently (expired with no driver, or released because the driver stopped responding),
+   * and how many verified drivers are online. Customer name + phone so the owner can call them.
+   */
+  async listRequestsForAdmin({ days = 7 } = {}) {
+    const customer = `p.first_name, p.last_name, p.phone`;
+    const [waiting, unserved, online] = await Promise.all([
+      this.pool.query(`
+        select b.id, b.service_type, b.service_name, b.location_address, b.created_at, b.estimated_price_cents, ${customer}
+        from public.bookings b join public.profiles p on p.id = b.customer_id
+        where b.status = any($1::text[]) order by b.created_at asc limit 200`, [[...EXPIRABLE]]),
+      this.pool.query(`
+        select b.id, b.service_type, b.service_name, b.location_address, b.created_at, b.status,
+               coalesce(b.expired_at, b.cancelled_at) as ended_at, ${customer},
+               (select e.metadata ->> 'reason' from public.booking_events e
+                 where e.booking_id = b.id and e.metadata ->> 'role' = 'system' order by e.created_at desc limit 1) as reason
+        from public.bookings b join public.profiles p on p.id = b.customer_id
+        where coalesce(b.expired_at, b.cancelled_at) >= now() - make_interval(days => $1::int)
+          and (b.status = 'expired' or exists (select 1 from public.booking_events e where e.booking_id = b.id
+                and e.metadata ->> 'reason' = 'driver_unresponsive'))
+        order by ended_at desc limit 200`, [days]),
+      this.pool.query(`select count(*)::int as n from public.driver_profiles where is_online and verification_status = 'verified'`),
+    ]);
+    const person = (row) => ({ name: [row.first_name, row.last_name].filter(Boolean).join(' ') || 'Customer', phone: row.phone || '' });
+    return {
+      waiting: waiting.rows.map((row) => ({
+        id: row.id, serviceType: row.service_type, serviceName: row.service_name, address: row.location_address,
+        createdAt: row.created_at, estimatedPrice: dollars(row.estimated_price_cents), customer: person(row),
+      })),
+      unserved: unserved.rows.map((row) => ({
+        id: row.id, serviceType: row.service_type, serviceName: row.service_name, address: row.location_address,
+        createdAt: row.created_at, endedAt: row.ended_at, reason: row.reason === 'driver_unresponsive' ? 'driver_unresponsive' : 'no_driver_found',
+        customer: person(row),
+      })),
+      driversOnline: online.rows[0] ? online.rows[0].n : 0,
+    };
+  }
+
+  /**
    * E4: end stale work, each change audited (actor null, role 'system') in the same statement.
    *   • pending/searching older than requestExpiryMinutes → 'expired' (reason no_driver_found)
    *   • accepted/en_route whose driver has been silent for staleJobMinutes → 'cancelled' (reason

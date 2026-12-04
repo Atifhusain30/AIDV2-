@@ -124,3 +124,9 @@ export interface ReportDetail extends Omit<ReportSummary, 'booking'> {
   } | null
   events: { id: string; action: 'status_changed' | 'note_added'; fromStatus: ReportStatus | null; toStatus: ReportStatus | null; note: string | null; actor: { id: string; name: string; role: string } | null; createdAt: string }[]
 }
+
+/** Admin "Waiting requests" (GET /api/admin/requests). */
+export interface AdminRequestCustomer { name: string; phone: string }
+export interface WaitingRequest { id: string; serviceType: string; serviceName: string; address: string; createdAt: string; estimatedPrice: number; customer: AdminRequestCustomer }
+export interface UnservedRequest { id: string; serviceType: string; serviceName: string; address: string; createdAt: string; endedAt: string | null; reason: 'no_driver_found' | 'driver_unresponsive'; customer: AdminRequestCustomer }
+export interface AdminRequests { waiting: WaitingRequest[]; unserved: UnservedRequest[]; driversOnline: number; expiryMinutes: number; alertAfterMinutes: number }

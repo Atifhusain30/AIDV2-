@@ -14,7 +14,7 @@ function copy(notice: Notice): { title: string; text: string } {
   if (notice.reason === 'expired') {
     return {
       title: 'No drivers were available',
-      text: `No driver accepted your ${notice.serviceName.toLowerCase()} request in time, so we stopped looking. Request again to keep looking.`,
+      text: `No driver accepted your ${notice.serviceName.toLowerCase()} request in time, so we stopped looking. You weren't charged, and any hold on your card has been released. Request again to keep looking.`,
     }
   }
   if (notice.reason === 'driver_unresponsive') {

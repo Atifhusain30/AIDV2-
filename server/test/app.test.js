@@ -57,6 +57,14 @@ function buildHarness(stripe = null, accountAdmin = null) {
     isOverdue(booking) {
       return Boolean(booking.createdAt) && this.clock() - new Date(booking.createdAt).getTime() >= this.requestExpiryMinutes * 60000;
     },
+    async listRequestsForAdmin() {
+      const all = [...bookings.values()];
+      return {
+        waiting: all.filter((b) => ['pending', 'searching'].includes(b.status)).map((b) => ({ id: b.id, serviceName: b.serviceType, createdAt: b.createdAt, customer: { name: 'Casey Customer', phone: '555' } })),
+        unserved: all.filter((b) => b.status === 'expired').map((b) => ({ id: b.id, serviceName: b.serviceType, reason: 'no_driver_found', customer: { name: 'Casey Customer', phone: '555' } })),
+        driversOnline: 2,
+      };
+    },
     async expireStaleBookings(scope = {}) {
       this.expireCalls.push(scope);
       const result = { expired: [], released: [] };
@@ -217,6 +225,23 @@ test('Terms + Privacy: GET /api/me says when acceptance is needed; acceptance ne
   assert.equal(ok.body.role, 'customer');
   assert.equal((await me('customerToken')).legal.needsAcceptance, false);
   assert.equal((await me('otherCustomerToken')).legal.needsAcceptance, true, 'only the caller is affected');
+});
+
+test('admin waiting requests: admins only; overdue requests are closed first and listed as unserved', async () => {
+  const { app, bookings } = buildHarness();
+  bookings.set('fresh', { id: 'fresh', status: 'searching', customerId: 'customer-1', serviceType: 'flat_tire', createdAt: new Date() });
+  bookings.set('old', { id: 'old', status: 'searching', customerId: 'customer-1', serviceType: 'towing', createdAt: new Date(Date.now() - 60 * 60000) });
+  for (const token of ['customerToken', 'driverToken']) {
+    assert.equal((await request(app).get('/api/admin/requests').set('Authorization', `Bearer ${token}`)).status, 403, token);
+  }
+  assert.equal((await request(app).get('/api/admin/requests')).status, 401);
+  const res = await request(app).get('/api/admin/requests').set('Authorization', 'Bearer adminToken');
+  assert.equal(res.status, 200);
+  assert.deepEqual(res.body.waiting.map((item) => item.id), ['fresh']);
+  assert.deepEqual(res.body.unserved.map((item) => item.id), ['old'], 'the overdue request was expired before listing');
+  assert.equal(res.body.driversOnline, 2);
+  assert.equal(res.body.expiryMinutes, 15);
+  assert.equal(res.body.alertAfterMinutes, 5);
 });
 
 test('protected endpoints reject missing bearer tokens', async () => {

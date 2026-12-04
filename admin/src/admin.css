@@ -328,3 +328,8 @@ textarea { resize: vertical; }
   .report-preview { display: none; }
 }
 @media (max-width: 600px) { .doc { grid-template-columns: 1fr; } .nav-item { padding: 0 8px; font-size: 0; gap: 0; } .nav-item svg { width: 20px; height: 20px; } .nav-item__count { margin-left: 4px; font-size: 12px; } }
+
+/* Waiting requests */
+.card__heading { margin: 0; padding: 14px 16px 10px; font-size: 14px; font-weight: 700; }
+.requests-summary { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; color: var(--muted); font-size: 13px; }
+.requests-unserved { margin-top: 20px; }

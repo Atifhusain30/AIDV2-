@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useId, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import {
   ArrowLeft, ArrowRight, Ban, CalendarClock, Check, ExternalLink, FileText, Flag, Inbox, LogOut,
-  Maximize2, RefreshCw, Search, ShieldCheck, UserCheck, Users, X,
+  Clock3, Maximize2, RefreshCw, Search, ShieldCheck, UserCheck, Users, X,
 } from 'lucide-react'
 import { adminApi } from './api'
 import Dialog from '../../src/components/ui/Dialog'
@@ -15,6 +15,7 @@ import type { AdminProfile, DocumentType, DriverDecision, DriverDetail, DriverRa
 
 // F6: the reports inbox downloads when it's opened (the driver queue is the landing view).
 const ReportsInbox = lazyWithRetry(() => import('./Reports'))
+const WaitingRequests = lazyWithRetry(() => import('./Requests'))
 
 // ---------- Copy & rules ----------
 
@@ -608,12 +609,18 @@ function Dashboard({ admin, onSignOut }: { admin: AdminProfile; onSignOut: () =>
   const [search, setSearch] = useState('')
   const [refreshing, setRefreshing] = useState(false)
   const [toast, setToast] = useState<string | null>(null)
-  const [section, setSection] = useState<'drivers' | 'reports'>('drivers')
+  const [section, setSection] = useState<'drivers' | 'reports' | 'requests'>('drivers')
+  const [waitingCount, setWaitingCount] = useState<number | null>(null)
   const [reportCounts, setReportCounts] = useState<ReportCounts | null>(null)
 
   // B18: the Reports badge (open + in review) is shown before the inbox is opened.
   useEffect(() => {
     adminApi.listReports('active').then((result) => setReportCounts(result.counts)).catch(() => {})
+    // Waiting-requests badge, kept current while the dashboard is open.
+    const loadWaiting = () => adminApi.listRequests().then((result) => setWaitingCount(result.waiting.length)).catch(() => {})
+    void loadWaiting()
+    const timer = window.setInterval(() => void loadWaiting(), 60_000)
+    return () => window.clearInterval(timer)
   }, [])
 
   const refresh = useCallback(async () => {
@@ -666,6 +673,10 @@ function Dashboard({ admin, onSignOut }: { admin: AdminProfile; onSignOut: () =>
           <ShieldCheck size={18} aria-hidden="true" />Driver verification
           {counts && counts.needs_review > 0 && <span className="nav-item__count">{counts.needs_review}</span>}
         </button>
+        <button type="button" className={`nav-item${section === 'requests' ? ' is-active' : ''}`} aria-current={section === 'requests' ? 'page' : undefined} onClick={() => setSection('requests')}>
+          <Clock3 size={18} aria-hidden="true" />Waiting requests
+          {waitingCount != null && waitingCount > 0 && <span className="nav-item__count nav-item__count--safety" aria-label={`${waitingCount} waiting`}>{waitingCount}</span>}
+        </button>
         <button type="button" className={`nav-item${section === 'reports' ? ' is-active' : ''}`} aria-current={section === 'reports' ? 'page' : undefined} onClick={() => setSection('reports')}>
           <Flag size={18} aria-hidden="true" />Reports
           {reportCounts && reportCounts.open + reportCounts.in_review > 0 && (
@@ -680,7 +691,11 @@ function Dashboard({ admin, onSignOut }: { admin: AdminProfile; onSignOut: () =>
       </nav>
 
       <main className="content">
-        {section === 'reports' ? (
+        {section === 'requests' ? (
+          <ChunkBoundary fallback={<SkeletonTable label="Loading requests" />}>
+            <WaitingRequests onCount={setWaitingCount} />
+          </ChunkBoundary>
+        ) : section === 'reports' ? (
           <ChunkBoundary fallback={<SkeletonTable label="Loading reports" />}>
             <ReportsInbox notify={setToast} onCounts={setReportCounts} />
           </ChunkBoundary>
