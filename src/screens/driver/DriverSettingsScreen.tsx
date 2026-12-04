@@ -3,11 +3,13 @@
  */
 
 import { useState } from 'react'
-import { AlertCircle, Banknote, ChevronLeft, ExternalLink, FileCheck2, FileSignature, FileText, LifeBuoy, LogOut, ShieldCheck, Trash2, Truck } from 'lucide-react'
+import { AlertCircle, Banknote, Phone as PhoneIcon, ChevronLeft, ExternalLink, FileCheck2, FileSignature, FileText, LifeBuoy, LogOut, ShieldCheck, Trash2, Truck } from 'lucide-react'
 import { openExternal, PRIVACY_URL, PROVIDER_AGREEMENT_URL, TERMS_URL } from '../../lib/legal'
 import { apiService } from '../../services/api'
 import { signOut } from '../../auth/signOut'
 import { formatPrice } from '../../lib/money'
+import { formatUsPhone } from '../../lib/phone'
+import PhoneNumberSheet from '../../components/profile/PhoneNumberSheet'
 import BottomSheet from '../../components/ui/BottomSheet'
 import Button from '../../components/ui/Button'
 import { useAuthStore } from '../../store/useAuthStore'
@@ -33,6 +35,7 @@ export default function DriverSettingsScreen({ onBack, onOpenDocuments, onOpenVe
   const [deleting, setDeleting] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
   const [unsent, setUnsent] = useState(0)
+  const [showPhone, setShowPhone] = useState(false)
 
   const openDelete = () => {
     setDeleteError(null)
@@ -76,6 +79,7 @@ export default function DriverSettingsScreen({ onBack, onOpenDocuments, onOpenVe
         <List>
           {onOpenEarnings && <ListRow icon={<Banknote size={19} />} title="Earnings & payouts" subtitle="What you've made and where it goes" onClick={onOpenEarnings} />}
           <ListRow icon={<FileCheck2 size={19} />} title="Documents" subtitle="Verification and renewals" onClick={onOpenDocuments} />
+          <ListRow icon={<PhoneIcon size={19} />} title="Phone number" subtitle={user?.phone ? formatUsPhone(user.phone) : 'Add a number customers can call'} hasPopup onClick={() => setShowPhone(true)} />
           <ListRow icon={<Truck size={19} />} title="Vehicle & equipment"
             subtitle={driverVehicleSummary(user?.vehicle) || 'Add the vehicle customers look for'} onClick={onOpenVehicle} />
         </List>
@@ -105,6 +109,7 @@ export default function DriverSettingsScreen({ onBack, onOpenDocuments, onOpenVe
         </List>
       </section>
 
+      {showPhone && <PhoneNumberSheet onClose={() => setShowPhone(false)} />}
       {confirmDelete && (
         <BottomSheet title="Permanently delete account?" titleId="driver-delete-title" describedBy="driver-delete-text" role="alertdialog" showClose={false}
           dismissible={!deleting} onClose={() => setConfirmDelete(false)}

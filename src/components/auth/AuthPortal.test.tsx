@@ -35,6 +35,7 @@ describe('sign in / sign up (first impression)', () => {
     render(<AuthPortal role="customer" onLoginSuccess={vi.fn()} onSwitchRole={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'alex@example.com' } })
+    fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '(214) 555-0100' } })
     fireEvent.click(screen.getByRole('checkbox', { name: /18 or older/i }))
     fireEvent.submit(screen.getByRole('button', { name: 'Create account' }).closest('form')!)
     expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeTruthy()
@@ -59,8 +60,14 @@ describe('sign in / sign up (first impression)', () => {
     expect(register).not.toHaveBeenCalled()
     fireEvent.click(box)
     expect(submit.disabled).toBe(false)
+    // B13: a number that can't be dialed is refused before anything is sent.
+    fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '555-0100' } })
     fireEvent.submit(submit.closest('form')!)
-    await waitFor(() => expect(register).toHaveBeenCalledWith('', '', '', '', '', `${LEGAL_VERSION}+provider-${PROVIDER_AGREEMENT_VERSION}`))
+    expect((await screen.findByRole('alert')).textContent).toMatch(/10-digit US mobile number/)
+    expect(register).not.toHaveBeenCalled()
+    fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '214.555.0100' } })
+    fireEvent.submit(submit.closest('form')!)
+    await waitFor(() => expect(register).toHaveBeenCalledWith('', '', '', '', '+12145550100', `${LEGAL_VERSION}+provider-${PROVIDER_AGREEMENT_VERSION}`))
   })
 
   it('customer sign-up agrees to Terms + Privacy only (no Provider Agreement)', () => {

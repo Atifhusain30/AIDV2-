@@ -7,6 +7,7 @@ const {
 const { quoteService, PricingError, TOWING } = require('./pricing');
 const { serviceAreaFromEnv, OUTSIDE_SERVICE_AREA_CODE } = require('./serviceArea');
 const { currentVersionFor, legalStatus, checkAcceptance } = require('./legal');
+const { normalizeUsPhone, PHONE_ERROR } = require('./phone');
 // Admin "Waiting requests": a request still unaccepted after this many minutes is highlighted for the owner.
 const ADMIN_WAITING_ALERT_MINUTES = 5;
 const { createPayments, PaymentError, DEFAULT_PAYMENT_CONFIG, driverShareCents } = require('./payments');
@@ -265,10 +266,16 @@ a{display:inline-block;margin-top:18px;padding:14px 22px;border-radius:14px;back
   app.patch('/api/me', authenticate, limit.accountChange, async (req, res, next) => {
     try {
       const current = req.auth.profile;
+      // B13: the other person's Call button uses this number, so it must be a dialable US number.
+      let phone = current.phone;
+      if (req.body.phone !== undefined) {
+        phone = normalizeUsPhone(req.body.phone);
+        if (!phone) return res.status(400).json({ error: PHONE_ERROR, code: 'invalid_phone' });
+      }
       const patch = {
         firstName: typeof req.body.firstName === 'string' ? req.body.firstName.trim().slice(0, 100) : current.firstName,
         lastName: typeof req.body.lastName === 'string' ? req.body.lastName.trim().slice(0, 100) : current.lastName,
-        phone: typeof req.body.phone === 'string' ? req.body.phone.trim().slice(0, 40) : current.phone,
+        phone,
       };
       const updated = await repository.updateProfile(req.auth.identity.id, patch);
       res.json(updated ? meResponse(updated, req.auth.identity) : updated);

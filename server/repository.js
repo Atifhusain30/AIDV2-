@@ -3,6 +3,7 @@ const { estimateArrival } = require('./pricing');
 const {
   ACTIVE_STATUSES: ACTIVE, EXPIRABLE, STALE_RELEASABLE, DEFAULT_REQUEST_EXPIRY_MINUTES, DEFAULT_STALE_JOB_MINUTES,
 } = require('./lifecycle');
+const { normalizeUsPhone } = require('./phone');
 const { publicRating, RATING_WINDOW_DAYS, LOW_RATING_MAX_STARS } = require('./ratings');
 const { categoryLabel, ADMIN_CATEGORY_LABELS } = require('./support');
 const { OPEN_STATUSES: CHAT_OPEN_STATUSES, PAGE_SIZE: CHAT_PAGE_SIZE } = require('./chat');
@@ -282,7 +283,8 @@ function mapParticipantBooking(row, role) {
       id: row.driver_id,
       name: shortName(row.party_driver_first_name, row.party_driver_last_name),
       firstName: row.party_driver_first_name,
-      ...(live && row.party_driver_phone ? { phone: row.party_driver_phone } : {}),
+      // B13: only a number that can actually be dialed (stored E.164; older sign-ups normalized here).
+      ...(live && normalizeUsPhone(row.party_driver_phone) ? { phone: normalizeUsPhone(row.party_driver_phone) } : {}),
       // B15: the average only once there are enough ratings; comments are never included.
       ...publicRating(row.party_driver_rating_avg, row.party_driver_rating_count),
       totalJobs: row.party_driver_completed_jobs || 0,
@@ -296,7 +298,7 @@ function mapParticipantBooking(row, role) {
     booking.customer = {
       name: shortName(row.party_customer_first_name, row.party_customer_last_name),
       firstName: row.party_customer_first_name,
-      ...(live && row.party_customer_phone ? { phone: row.party_customer_phone } : {}),
+      ...(live && normalizeUsPhone(row.party_customer_phone) ? { phone: normalizeUsPhone(row.party_customer_phone) } : {}),
       ...publicRating(row.party_customer_rating_avg, row.party_customer_rating_count),
     };
   }

@@ -6,6 +6,7 @@
 
 import { useEffect, useState } from 'react'
 import { AlertCircle, Battery, Check, CircleDot, Clock3, Droplets, Flag, Fuel, Info, KeyRound, MoreHorizontal, Phone, ShieldCheck, Truck, Wrench, XCircle, Zap } from 'lucide-react'
+import { telHref } from '../../lib/phone'
 import { useAppStore } from '../../store/useAppStore'
 import { apiService } from '../../services/api'
 import { formatPrice } from '../../lib/money'
@@ -208,15 +209,15 @@ export default function CustomerTrackingScreen({ booking }: { booking: Booking }
       {tracking.phase === 'stale' && (
         <div className="ui-alert ui-alert--warning" role="alert">
           <AlertCircle size={17} aria-hidden="true" />
-          <span>{`${firstName}'s location ${tracking.ageMs != null ? `was last updated ${formatAge(tracking.ageMs)}` : 'is delayed'}. They may have lost signal${driver?.phone ? ' — you can call them' : ''}.`}{!tracking.eta && ' ETA is hidden until it updates.'}</span>
+          <span>{`${firstName}'s location ${tracking.ageMs != null ? `was last updated ${formatAge(tracking.ageMs)}` : 'is delayed'}. They may have lost signal${telHref(driver?.phone) ? ' — you can call them' : ''}.`}{!tracking.eta && ' ETA is hidden until it updates.'}</span>
         </div>
       )}
 
       <DriverCard name={driver?.name || 'Your driver'} rating={driver} totalJobs={driver?.totalJobs} vehicle={vehicle || null} plate={plate || null}>
         <div className="track-actions" role="group" aria-label="Contact your driver">
-          {driver?.phone && (
+          {telHref(driver?.phone) && (
             <span className="track-action">
-              <a className="ui-icon-btn" href={`tel:${driver.phone}`} aria-label={`Call ${firstName}`}><Phone size={19} aria-hidden="true" /></a>
+              <a className="ui-icon-btn" href={telHref(driver?.phone)!} aria-label={`Call ${firstName}`}><Phone size={19} aria-hidden="true" /></a>
               <span aria-hidden="true">Call</span>
             </span>
           )}

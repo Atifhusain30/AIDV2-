@@ -11,6 +11,7 @@ import AidBrand from '../brand/AidBrand'
 import Button from '../ui/Button'
 import { useAuthStore } from '../../store/useAuthStore'
 import { legalVersionFor, PROVIDER_AGREEMENT_URL } from '../../lib/legal'
+import { normalizeUsPhone, PHONE_ERROR } from '../../lib/phone'
 import LegalConsentCheckbox from '../legal/LegalConsentCheckbox'
 
 type PortalRole = 'customer' | 'driver'
@@ -62,14 +63,17 @@ export default function AuthPortal({ role, onLoginSuccess, onSwitchRole }: AuthP
     clearError()
     setRecoveryMessage('')
     if (!isLogin && !agreed) return
+    // B13: the other person calls this number during a job, so it must be a dialable US number.
+    const dialable = normalizeUsPhone(phone)
+    if (!isLogin && !dialable) { setRecoveryMessage(PHONE_ERROR); return }
 
     const success = isDriver
       ? isLogin
         ? await driverLogin(email, password)
-        : await driverRegister(email, password, firstName, lastName, phone, legalVersionFor('driver'))
+        : await driverRegister(email, password, firstName, lastName, dialable!, legalVersionFor('driver'))
       : isLogin
         ? await customerLogin(email, password)
-        : await customerRegister(email, password, firstName, lastName, phone, legalVersionFor('customer'))
+        : await customerRegister(email, password, firstName, lastName, dialable!, legalVersionFor('customer'))
 
     if (success) onLoginSuccess()
   }
@@ -144,7 +148,7 @@ export default function AuthPortal({ role, onLoginSuccess, onSwitchRole }: AuthP
                     </div>
                     <div className="ui-field">
                       <label htmlFor={ids.phone}>Phone</label>
-                      <input id={ids.phone} className="ui-input auth__input" type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} required={!isLogin} autoComplete="tel" placeholder="(555) 000-0000" />
+                      <input id={ids.phone} className="ui-input auth__input" type="tel" value={phone} onChange={(event) => setPhone(event.target.value)} required={!isLogin} autoComplete="tel" placeholder="(214) 555-0100" inputMode="tel" aria-describedby={problem === PHONE_ERROR ? ids.message : undefined} aria-invalid={problem === PHONE_ERROR || undefined} />
                     </div>
                   </motion.div>
                 )}

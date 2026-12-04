@@ -6,7 +6,9 @@
  */
 
 import { useState } from 'react'
-import { AlertCircle, CreditCard, ExternalLink, FileText, LifeBuoy, LogOut, MapPin, Settings, ShieldCheck, Trash2 } from 'lucide-react'
+import { AlertCircle, CreditCard, ExternalLink, FileText, LifeBuoy, LogOut, MapPin, Phone as PhoneIcon, Settings, ShieldCheck, Trash2 } from 'lucide-react'
+import { formatUsPhone } from '../lib/phone'
+import PhoneNumberSheet from '../components/profile/PhoneNumberSheet'
 import { openExternal, PRIVACY_URL, TERMS_URL } from '../lib/legal'
 import AidBrand from '../components/brand/AidBrand'
 import { useAppStore } from '../store/useAppStore'
@@ -36,6 +38,7 @@ export default function ProfileScreen() {
   const [showDeleteConfirmation, setShowDeleteConfirmation] = useState(false)
   const [isDeletingAccount, setIsDeletingAccount] = useState(false)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [showPhone, setShowPhone] = useState(false)
   const [showHelp, setShowHelp] = useState(false)
   const [showSettings, setShowSettings] = useState(false)
   const [showPayment, setShowPayment] = useState(false)
@@ -87,7 +90,7 @@ export default function ProfileScreen() {
           <strong>{name || 'Guest account'}</strong>
           {!email && !phone && <small>Your roadside settings are saved on this device</small>}
           {email && <small>{email}</small>}
-          {phone && <small>{phone}</small>}
+          {phone && <small>{formatUsPhone(phone)}</small>}
         </div>
       </section>
 
@@ -106,7 +109,7 @@ export default function ProfileScreen() {
           )}
           <ListRow icon={<LifeBuoy size={19} />} title="Help & support" subtitle="Report a problem, get answers" onClick={() => setShowHelp(true)} />
           <SafetyMenuItem audience="customer" />
-          <ListRow icon={<Settings size={19} />} title="Settings" subtitle={isAuthenticated ? 'Location, legal, delete account' : 'Location, legal'} hasPopup onClick={() => setShowSettings(true)} />
+          <ListRow icon={<Settings size={19} />} title="Settings" subtitle={isAuthenticated ? 'Phone, location, legal, delete account' : 'Location, legal'} hasPopup onClick={() => setShowSettings(true)} />
         </List>
       </section>
 
@@ -122,6 +125,9 @@ export default function ProfileScreen() {
       {showSettings && (
         <BottomSheet title="Settings" closeLabel="Close settings" onClose={() => setShowSettings(false)}>
           <List>
+            {isAuthenticated && (
+              <ListRow icon={<PhoneIcon size={19} />} title="Phone number" subtitle={phone ? formatUsPhone(phone) : 'Add a number your driver can call'} hasPopup onClick={() => { setShowSettings(false); setShowPhone(true) }} />
+            )}
             <ListRow icon={<MapPin size={19} />} title="Location" subtitle="Where help should arrive" hasPopup onClick={() => { setShowSettings(false); setActiveModal('locationConfirm') }} />
             {/* Terms §7/§29: the Privacy Policy (and Terms) are available under Settings. */}
             <ListRow icon={<FileText size={19} />} title="Terms and Conditions" trailing={<ExternalLink size={16} aria-hidden="true" />} chevron={false} onClick={() => openExternal(TERMS_URL)} />
@@ -135,6 +141,7 @@ export default function ProfileScreen() {
 
       {showPayment && <PaymentMethodsSheet onClose={() => setShowPayment(false)} />}
       {showVehicleForm && <AddVehicleSheet onClose={() => setShowVehicleForm(false)} onSave={saveVehicle} />}
+      {showPhone && <PhoneNumberSheet onClose={() => setShowPhone(false)} />}
       {showDeleteConfirmation && (
         <BottomSheet title="Permanently delete account?" titleId="delete-account-title" describedBy="delete-account-text" role="alertdialog" showClose={false}
           dismissible={!isDeletingAccount} onClose={() => setShowDeleteConfirmation(false)}

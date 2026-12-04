@@ -34,6 +34,12 @@ function buildHarness(stripe = null, accountAdmin = null) {
     async getProfile(userId) {
       return Object.values(users).find((user) => user.id === userId) || null;
     },
+    async updateProfile(userId, patch) {
+      const user = Object.values(users).find((item) => item.id === userId);
+      if (!user) return null;
+      Object.assign(user, patch);
+      return user;
+    },
     async recordLegalAcceptance(userId, version) {
       const user = Object.values(users).find((item) => item.id === userId);
       if (!user) return null;
@@ -242,6 +248,22 @@ test('admin waiting requests: admins only; overdue requests are closed first and
   assert.equal(res.body.driversOnline, 2);
   assert.equal(res.body.expiryMinutes, 15);
   assert.equal(res.body.alertAfterMinutes, 5);
+});
+
+test('phone number changes must be a dialable US number and are stored as +1XXXXXXXXXX (B13)', async () => {
+  const { app } = buildHarness();
+  const patch = (body) => request(app).patch('/api/me').set('Authorization', 'Bearer customerToken').send(body);
+  for (const phone of ['555-0100', '(114) 555-0100', '+44 20 7946 0958', '', 'call me']) {
+    const bad = await patch({ phone });
+    assert.equal(bad.status, 400, phone);
+    assert.equal(bad.body.code, 'invalid_phone');
+  }
+  const ok = await patch({ phone: '(214) 555-0100' });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.body.phone, '+12145550100');
+  const nameOnly = await patch({ firstName: 'Casey' });
+  assert.equal(nameOnly.status, 200);
+  assert.equal(nameOnly.body.phone, '+12145550100', 'leaving phone out keeps it');
 });
 
 test('protected endpoints reject missing bearer tokens', async () => {

@@ -7,6 +7,7 @@
 
 import { useState } from 'react'
 import { AlertCircle, Car, Check, ChevronLeft, Flag, Info, Navigation, Phone, Star, Wrench, X, XCircle } from 'lucide-react'
+import { telHref } from '../../lib/phone'
 import { useDriverStore } from '../../store/useDriverStore'
 import { formatPrice } from '../../lib/money'
 import { DRIVER_CANCEL_REASONS, DRIVER_CANCELLABLE, REPORTABLE, driverNextAction } from '../../lib/jobLifecycle'
@@ -157,8 +158,8 @@ export default function DriverJobScreen({ onBack, onCompleted }: DriverJobScreen
             {showChatEntry(job.chat) && (
               <MessageButton name={customerFirst} unread={chatOpen ? 0 : job.chat?.unread ?? 0} onClick={() => setChatOpen(true)} />
             )}
-            {job.customer?.phone && (
-              <a className="ui-icon-btn" href={`tel:${job.customer.phone}`} aria-label={`Call ${customerName}`}><Phone size={19} aria-hidden="true" /></a>
+            {telHref(job.customer?.phone) && (
+              <a className="ui-icon-btn" href={telHref(job.customer?.phone)!} aria-label={`Call ${customerName}`}><Phone size={19} aria-hidden="true" /></a>
             )}
           </div>
         </div>
