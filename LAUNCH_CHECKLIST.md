@@ -123,7 +123,8 @@ Updated 2026-10-22. Detailed engineering findings live in `AID_AUDIT_CHECKLIST.m
 | # | Item | Owner | Status |
 |---|---|---|---|
 | I1 | Privacy Policy, Terms, Support URLs live on your website | 🤝 | 🟡 Pre-launch website published at https://atifhusain30.github.io/aid-website/ from separate public repo `Atifhusain30/aid-website` (`56173b0`: actual app development captures, mobile showcase, keyboard-accessible gallery, reduced-motion animations, WCAG audit). Privacy Policy, Terms and Support URLs are **not published yet**; add approved documents and support contact before store submission, then connect the custom domain. |
-| I2 | Web page for account deletion requests (Google Play) | 🛠 | ⬜ |
+| I2 | Web page for account deletion requests (Google Play) | 🛠 | 🟡 built (`aid-website` branch `legal-pages`, `2771ab5`): delete-account page (in-app steps Account → Settings → Delete account, email route, what is deleted/kept). Goes live when the owner approves publishing (I1). |
+| I1b | Terms, Privacy Policy and Support pages | 🤝 | 🟡 built on `aid-website` branch `legal-pages` (`2771ab5`): `terms.html` (the Oct 12, 2026 Terms, all 47 sections, word-for-word checked against the PDF), `privacy.html` (written from what the app actually collects — drafted by dev, PDF in the Desktop `aid app store/Legal` folder for attorney review), `support.html`, footer links, 12 site tests. Left: owner approval to publish (merge to `main` = live on GitHub Pages), attorney review of the Privacy Policy, Provider Agreement, and pointing getaidapp.com at the site. |
 | I3 | App name, subtitle, description, keywords, category (Navigation/Travel) | 🤝 | ⬜ |
 | I4 | Screenshots (6.9" & 6.5" iPhone, Android phone) + optional preview video | 🤝 | ⬜ |
 | I5 | Apple App Privacy labels + Google Data Safety form | 🤝 | ⬜ |
