@@ -40,6 +40,7 @@ vi.mock('./services/api', () => {
       getDriverActiveBooking: ok(undefined), listJobMessages: ok({ state: 'open', unread: 0, blockedByMe: false, readOnlyUntil: null, bookingStatus: 'en_route', messages: [], cursor: null, maxLength: 1000 }),
       markJobMessagesRead: ok({ marked: 0 }), sendJobMessage: ok(null), blockJobParty: ok(null), createSupportReport: ok(null), submitRating: ok(null),
       updateBookingStatus: ok(null), getProfile: ok(null), deleteAccount: ok(null), updateDriverVehicle: ok(null),
+      listPaymentMethods: ok({ enabled: false, methods: [] }),
     },
   }
 })

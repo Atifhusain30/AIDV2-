@@ -96,6 +96,10 @@ export function auditNative({ packageJson, infoPlist, privacyManifest, pbxproj, 
     }
   }
   if (!/PrivacyInfo\.xcprivacy in Resources \*\/,/.test(pbxproj)) errors.push('iOS: PrivacyInfo.xcprivacy is not in the App target Resources build phase (it would not ship)')
+  // G4: v1 is iPhone-only (owner decision). iPad support would make Apple review on iPad and require iPad screenshots.
+  const families = [...pbxproj.matchAll(/TARGETED_DEVICE_FAMILY = "?([\d,]+)"?;/g)].map((m) => m[1])
+  if (families.length === 0 || families.some((f) => f !== '1')) errors.push('iOS: TARGETED_DEVICE_FAMILY must be 1 (iPhone only) in every build configuration')
+  if (/UISupportedInterfaceOrientations~ipad/.test(infoPlist)) errors.push('iOS: remove UISupportedInterfaceOrientations~ipad (v1 is iPhone only)')
 
   // ---- Android manifest
   const manifest = stripXmlComments(androidManifest)

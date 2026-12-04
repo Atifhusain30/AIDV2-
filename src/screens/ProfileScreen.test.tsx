@@ -6,7 +6,9 @@ import { useAppStore } from '../store/useAppStore'
 import { useAuthStore } from '../store/useAuthStore'
 import { apiService } from '../services/api'
 
-vi.mock('../services/api', () => ({ apiService: { listVehicles: vi.fn(), deleteAccount: vi.fn() } }))
+vi.mock('../services/api', () => ({
+  apiService: { listVehicles: vi.fn(), deleteAccount: vi.fn(), listPaymentMethods: vi.fn(async () => ({ success: true, data: { enabled: false, methods: [] } })) },
+}))
 
 beforeEach(() => {
   useAppStore.setState({ user: null, vehicles: [], activeVehicleId: null, currentScreen: 'profile' })

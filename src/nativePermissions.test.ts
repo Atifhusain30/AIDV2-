@@ -34,6 +34,15 @@ describe('native permissions and privacy declarations', () => {
     expect(plist.ITSAppUsesNonExemptEncryption).toBe('<false/>')
   })
 
+  it('G4: the iOS app is iPhone-only (no iPad device family or iPad orientations)', () => {
+    const files = real()
+    expect(files.pbxproj).not.toMatch(/TARGETED_DEVICE_FAMILY = "1,2"/)
+    expect(audit({ ...files, pbxproj: files.pbxproj.replace(/TARGETED_DEVICE_FAMILY = 1;/, 'TARGETED_DEVICE_FAMILY = "1,2";') }).join())
+      .toMatch(/iPhone only/)
+    expect(audit({ ...files, infoPlist: addPlistKey(files.infoPlist, '\t<key>UISupportedInterfaceOrientations~ipad</key>\n\t<array/>') }).join())
+      .toMatch(/~ipad/)
+  })
+
   it('fails when Always location or background location comes back', () => {
     const files = real()
     expect(audit({ ...files, infoPlist: addPlistKey(files.infoPlist, '\t<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>\n\t<string>x</string>') }).join())
