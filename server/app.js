@@ -106,7 +106,7 @@ function validVehicle(input) {
     Number.isInteger(input.year) && input.year >= 1900 && input.year <= 2100;
 }
 
-function createApp({ auth, repository, stripe, stripeWebhookSecret, payments: injectedPayments, payouts: injectedPayouts, stripeV2, paymentConfig = DEFAULT_PAYMENT_CONFIG, publicUrl, documentStorage, accountAdmin, corsOrigin = DEFAULT_CORS_ORIGINS, requestRadiusMiles = radiusFromEnv(), ratingWindowDays = RATING_WINDOW_DAYS, supportContact = supportContactFromEnv(), chatMessagesPerMinute = MESSAGES_PER_MINUTE, clock = () => Date.now(),
+function createApp({ reportError = () => {}, auth, repository, stripe, stripeWebhookSecret, payments: injectedPayments, payouts: injectedPayouts, stripeV2, paymentConfig = DEFAULT_PAYMENT_CONFIG, publicUrl, documentStorage, accountAdmin, corsOrigin = DEFAULT_CORS_ORIGINS, requestRadiusMiles = radiusFromEnv(), ratingWindowDays = RATING_WINDOW_DAYS, supportContact = supportContactFromEnv(), chatMessagesPerMinute = MESSAGES_PER_MINUTE, clock = () => Date.now(),
   logger = silentLogger, rateLimits = rateLimitsFromEnv(), rateLimitStore, trustProxy = false, hsts = { enabled: false },
   jsonBodyLimit = '100kb', documentMaxBytes = 10 * 1024 * 1024, realtime, realtimeEnabled = true, serviceArea = serviceAreaFromEnv() }) {
   const app = express();
@@ -1067,7 +1067,7 @@ a{display:inline-block;margin-top:18px;padding:14px 22px;border-radius:14px;back
   });
 
   app.use(notFound);
-  app.use(errorHandler({ logger, multer, documentMaxBytes }));
+  app.use(errorHandler({ logger, multer, documentMaxBytes, reportError }));
   return app;
 }
 

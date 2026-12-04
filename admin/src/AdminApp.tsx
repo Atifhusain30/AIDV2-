@@ -3,6 +3,7 @@ import {
   ArrowLeft, ArrowRight, Ban, CalendarClock, Check, ExternalLink, FileText, Flag, Inbox, LogOut,
   Clock3, Maximize2, RefreshCw, Search, ShieldCheck, UserCheck, Users, X,
 } from 'lucide-react'
+import { setAdminMonitoringUser } from './monitoring'
 import { adminApi } from './api'
 import Dialog from '../../src/components/ui/Dialog'
 import FilterTabs, { tabId } from './FilterTabs'
@@ -731,6 +732,8 @@ function Dashboard({ admin, onSignOut }: { admin: AdminProfile; onSignOut: () =>
 
 export default function AdminApp() {
   const [admin, setAdmin] = useState<AdminProfile | null>(null)
+  // Error reports carry only the admin's account id.
+  useEffect(() => { setAdminMonitoringUser(admin?.id ?? null) }, [admin?.id])
   // E5: password alone is not enough — the dashboard opens only once this is { step: 'done' } (aal2).
   const [mfa, setMfa] = useState<MfaState | null>(null)
   const [checking, setChecking] = useState(true)

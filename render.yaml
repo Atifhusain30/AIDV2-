@@ -48,3 +48,7 @@ services:
         value: support@getaidapp.com
       - key: SUPPORT_PHONE
         value: "(817) 913-6185"
+      - key: SENTRY_DSN        # error reporting (Sentry project aid-server); set in the Render dashboard
+        sync: false
+      - key: SENTRY_ENVIRONMENT
+        value: production

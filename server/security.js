@@ -71,7 +71,8 @@ function corsGuard(corsOrigin) {
   const corsMiddleware = cors({
     origin: (origin, callback) => callback(null, !origin || allowed.has(origin)),
     methods: ['GET', 'POST', 'PATCH', 'DELETE'],
-    allowedHeaders: ['Content-Type', 'Authorization', 'Stripe-Signature', 'X-Request-Id'],
+    // sentry-trace + baggage: Sentry links an app request to its server trace (no personal data).
+    allowedHeaders: ['Content-Type', 'Authorization', 'Stripe-Signature', 'X-Request-Id', 'sentry-trace', 'baggage'],
     exposedHeaders: ['X-Request-Id', 'Retry-After', 'RateLimit-Limit', 'RateLimit-Remaining', 'RateLimit-Reset'],
     maxAge: 600,
   });
@@ -148,12 +149,13 @@ function notFound(_req, res) {
 }
 
 // Clients get a short, fixed message plus the request id; the full error (redacted) goes to the log.
-function errorHandler({ logger, multer, documentMaxBytes }) {
+function errorHandler({ logger, multer, documentMaxBytes, reportError = () => {} }) {
   // eslint-disable-next-line no-unused-vars
   return (error, req, res, _next) => {
     const requestId = res.locals.requestId;
     if (res.headersSent) {
       logger.error({ msg: 'error after response started', requestId, error: serializeError(error) });
+      reportError(error, { requestId, userId: req.auth?.identity?.id });
       return res.end();
     }
     if (error?.type === 'entity.too.large') return res.status(413).json({ error: 'Request body is too large', requestId });
@@ -167,6 +169,7 @@ function errorHandler({ logger, multer, documentMaxBytes }) {
     const status = Number(error?.status || error?.statusCode);
     if (status >= 400 && status < 500 && error?.expose) return res.status(status).json({ error: 'Invalid request', requestId });
     logger.error({ msg: 'unhandled error', requestId, method: req.method, route: req.route ? `${req.baseUrl || ''}${req.route.path}` : null, userId: req.auth?.identity?.id || null, error: serializeError(error) });
+    reportError(error, { requestId, userId: req.auth?.identity?.id });
     return res.status(500).json({ error: 'Something went wrong on our side. Please try again.', requestId });
   };
 }

@@ -8,7 +8,9 @@ background location), update all three files **and** this page before the next s
 What AID collects today: name, email, phone, precise location (foreground only), vehicle details,
 driver verification documents (photos/PDFs), in-app chat messages, ratings/reviews, support reports,
 booking/payment records. Card details are entered in Stripe's payment form and processed by Stripe;
-AID never stores card numbers. No advertising, no analytics SDKs, no tracking, no data sold.
+AID never stores card numbers. Crash and error reports (Sentry) carry only the account ID — names, emails,
+phone numbers, addresses and exact locations are filtered out before sending. No advertising, no
+analytics SDKs, no tracking, no data sold.
 
 Still needed from the owner before submitting: the public **Privacy Policy URL** (A-section / 5.2)
 and, for Google Play, the **account-deletion web URL** (in-app deletion already exists, 5.14).
@@ -38,9 +40,12 @@ For **every** data type below answer:
 | User Content → **Customer Support** | “Report an issue” / support messages |
 | User Content → **Other User Content** | Ratings and reviews |
 | Other Data → **Other Data Types** | Vehicle details (make, model, plate), driver verification documents (PDF) |
+| Diagnostics → **Crash Data** | Crash reports (Sentry), linked to the account ID only |
+| Diagnostics → **Performance Data** | Screen-load and request timings (Sentry, 10% sample) |
+| Diagnostics → **Other Diagnostic Data** | Error details with personal data removed (Sentry) |
 
 Do **not** select: Health, Fitness, Sensitive Info, Contacts, Browsing/Search History, Coarse Location
-(only precise is collected), Usage Data, Diagnostics, Device ID, Advertising Data, Audio.
+(only precise is collected), Usage Data, Device ID, Advertising Data, Audio.
 
 **Tracking (App Tracking Transparency):** AID does not track — no ATT prompt needed.
 
@@ -76,7 +81,7 @@ Stripe payments) as **not** sharing. Payment info is collected by Stripe — dec
 | Photos and videos → **Photos** (driver documents) | Required for drivers | App functionality, Fraud prevention/security/compliance |
 | Files and docs → **Files and docs** (driver PDF documents) | Required for drivers | App functionality, Fraud prevention/security/compliance |
 | App activity → **Other user-generated content** (ratings, reviews) | Optional | App functionality |
-| App info and performance | **Not collected** (no crash reporting yet) | — |
+| App info and performance → **Crash logs**, **Diagnostics** | Required (automatic) | App functionality (Sentry; personal data filtered out) |
 | Device or other IDs | **Not collected** | — |
 
 **Location permission declaration:** foreground only (ACCESS_FINE/COARSE_LOCATION). No background

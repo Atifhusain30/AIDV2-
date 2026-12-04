@@ -31,6 +31,8 @@
     "@capacitor/splash-screen": "^8.0.0",
     "@capacitor/status-bar": "^8.0.0",
     "@capawesome/capacitor-file-picker": "^8.0.0",
+    "@sentry/capacitor": "4.6.0",
+    "@sentry/react": "10.76.2",
     "@stripe/react-stripe-js": "^5.6.1",
     "@stripe/stripe-js": "^8.11.0",
     "@supabase/supabase-js": "^2.118.0",
@@ -45,6 +47,7 @@
   },
   "devDependencies": {
     "@capacitor/cli": "8.5.3",
+    "@sentry/vite-plugin": "11.23.0",
     "@testing-library/react": "^16.3.2",
     "@types/react": "18.2.55",
     "@types/react-dom": "18.2.19",

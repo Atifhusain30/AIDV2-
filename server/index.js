@@ -1,3 +1,5 @@
+// Must stay first: starts Sentry (if SENTRY_DSN is set) before Express and pg are loaded.
+const { Sentry } = require('./instrument');
 require('dotenv').config();
 const { createClient } = require('@supabase/supabase-js');
 const { Pool } = require('pg');
@@ -16,9 +18,10 @@ const { serializeError } = require('./redact');
 const { createRealtimeHub, realtimeConfigFromEnv, notifyEnded } = require('./realtime');
 const { radiusFromEnv } = require('./nearby');
 const { accessTokenClaims } = require('./mfa');
+const { createErrorReporter, withSentryLogger } = require('./sentry');
 
 // E8: one JSON line per event on stdout, already redacted (see redact.js). LOG_LEVEL: debug|info|warn|error|silent.
-const logger = createLogger({ level: process.env.LOG_LEVEL || 'info' });
+const logger = withSentryLogger(createLogger({ level: process.env.LOG_LEVEL || 'info' }), Sentry);
 const security = securityConfigFromEnv(process.env);
 const rateLimits = rateLimitsFromEnv(process.env);
 
@@ -115,6 +118,7 @@ const app = createApp({
   documentMaxBytes: security.documentMaxBytes,
   rateLimits,
   logger,
+  reportError: createErrorReporter(Sentry),
 });
 const port = Number(process.env.PORT || 3001);
 const host = process.env.HOST || '127.0.0.1';
