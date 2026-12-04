@@ -6,6 +6,7 @@
 import { useEffect } from 'react'
 import { MapContainer, TileLayer, Marker, Polyline, useMap } from 'react-leaflet'
 import L from 'leaflet'
+import { tileConfig } from '../../lib/mapProvider'
 
 type Point = { lat: number; lng: number }
 
@@ -42,7 +43,9 @@ function FitView({ pickup, driver }: { pickup: Point; driver: Point | null }) {
 }
 
 export default function LiveDriverMap({ pickup, driver, stale = false, showConnector = true }: LiveDriverMapProps) {
+  const tiles = tileConfig()
   return (
+    <>
     <MapContainer
       className="track-map__leaflet"
       center={[pickup.lat, pickup.lng]}
@@ -55,7 +58,7 @@ export default function LiveDriverMap({ pickup, driver, stale = false, showConne
       attributionControl={false}
       style={{ height: '100%', width: '100%' }}
     >
-      <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+      <TileLayer url={tiles.url} maxZoom={tiles.maxZoom} className={tiles.className} />
       <FitView pickup={pickup} driver={driver} />
       {driver && showConnector && (
         <Polyline positions={[[driver.lat, driver.lng], [pickup.lat, pickup.lng]]} pathOptions={{ color: '#a78bfa', weight: 3, opacity: 0.7, dashArray: '6 8' }} />
@@ -63,5 +66,8 @@ export default function LiveDriverMap({ pickup, driver, stale = false, showConne
       <Marker position={[pickup.lat, pickup.lng]} icon={pickupIcon} interactive={false} keyboard={false} />
       {driver && <Marker position={[driver.lat, driver.lng]} icon={driverIcon(stale)} interactive={false} keyboard={false} />}
     </MapContainer>
+    {/* The map provider requires visible credit. */}
+    <div className="track-map__credit" aria-hidden="true">{tiles.credit}</div>
+    </>
   )
 }

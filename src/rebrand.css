@@ -386,7 +386,8 @@ body::before { content: ""; position: fixed; z-index: 44; top: 0; right: 0; left
 .location-map { display: grid; gap: 8px; }
 .location-map__hint { display: flex; align-items: center; gap: 6px; color: var(--aid-text-3); font-size: var(--aid-fs-sm); }
 .pin-map { overflow: hidden; border: 1px solid var(--aid-line); border-radius: var(--aid-radius-md); }
-.pin-map .leaflet-tile-pane { filter: invert(1) hue-rotate(200deg) brightness(.82) contrast(.9) saturate(.35); }
+/* G6: only the light OSM dev fallback is inverted; MapTiler's dark style is used as-is. */
+.pin-map .aid-tiles--invert { filter: invert(1) hue-rotate(200deg) brightness(.82) contrast(.9) saturate(.35); }
 .pin-map .leaflet-control-zoom a { width: 44px; height: 44px; line-height: 44px; }
 /* Zoom buttons on the dark surface, not Leaflet's default white boxes. */
 .pin-map .leaflet-bar { overflow: hidden; border: 1px solid var(--aid-line-strong); border-radius: var(--aid-radius-sm); box-shadow: none; }
@@ -432,7 +433,7 @@ body::before { content: ""; position: fixed; z-index: 44; top: 0; right: 0; left
 /* Standards checklist: the map keeps at least 55% of the screen (60dvh less the sheet's 24px overlap). */
 .track-v2__map { position: sticky; z-index: 0; top: 0; height: 60dvh; overflow: hidden; background: #111115; isolation: isolate; }
 .track-v2__canvas { position: absolute; inset: 0; }
-.track-v2__canvas .leaflet-tile-pane { filter: invert(1) hue-rotate(200deg) brightness(.82) contrast(.9) saturate(.35); }
+.track-v2__canvas .aid-tiles--invert { filter: invert(1) hue-rotate(200deg) brightness(.82) contrast(.9) saturate(.35); }
 .track-v2__map::after { content: ""; position: absolute; z-index: 400; inset: auto 0 0; height: 48px; background: linear-gradient(to bottom, transparent, rgba(11, 11, 15, .55)); pointer-events: none; }
 .track-v2__nomap { display: grid; place-items: center; height: 100%; color: var(--aid-text-3); font-size: var(--aid-fs-sm); }
 .track-v2__top { position: absolute; z-index: 500; top: calc(env(safe-area-inset-top) + 12px); right: 16px; left: 16px; display: flex; align-items: center; gap: 10px; }
@@ -441,6 +442,7 @@ body::before { content: ""; position: fixed; z-index: 44; top: 0; right: 0; left
 .track-v2__handle { display: grid; place-items: center; width: 100%; height: 44px; margin-bottom: -20px; }
 .track-v2__handle span { width: 36px; height: 5px; border-radius: 999px; background: rgba(255, 255, 255, .22); }
 .track-map__leaflet { background: #111115; }
+.track-map__credit { position: absolute; z-index: 400; right: 0; bottom: 0; padding: 2px 6px; background: rgba(0, 0, 0, .6); color: var(--aid-text-3); font-size: var(--aid-fs-xs); pointer-events: none; }
 .track-chip { display: inline-flex; align-items: center; gap: 7px; min-height: 32px; padding: 6px 12px; border-radius: 999px; background: var(--aid-ink); color: var(--aid-text-2); font-size: var(--aid-fs-xs); font-weight: 600; border: 1px solid var(--aid-line-strong); }
 .track-chip i { width: 8px; height: 8px; border-radius: 50%; background: #6c6c75; }
 .track-chip.is-live i { background: #34d399; }

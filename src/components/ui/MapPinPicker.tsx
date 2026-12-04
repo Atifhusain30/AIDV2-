@@ -1,12 +1,13 @@
 /**
  * MapPinPicker Component
  * Interactive map with draggable pin for location selection
- * Uses Leaflet + React-Leaflet with OpenStreetMap tiles
+ * Uses Leaflet + React-Leaflet; tiles from src/lib/mapProvider (MapTiler in release builds)
  */
 
 import { useRef, useMemo } from 'react'
 import { MapContainer, TileLayer, Marker, useMap } from 'react-leaflet'
 import L, { type LatLngExpression, type LeafletEvent } from 'leaflet'
+import { tileConfig } from '../../lib/mapProvider'
 
 export interface MapPinPickerProps {
   lat: number
@@ -85,6 +86,7 @@ function DraggableMarker({
 
 export default function MapPinPicker({ lat, lng, onChange, height = 220 }: MapPinPickerProps) {
   const center: LatLngExpression = [lat, lng]
+  const tiles = tileConfig()
 
   return (
     <div className="pin-map" style={height === '100%' ? { height: '100%', display: 'flex', flexDirection: 'column' } : undefined}>
@@ -95,17 +97,14 @@ export default function MapPinPicker({ lat, lng, onChange, height = 220 }: MapPi
         style={height === '100%' ? { flex: 1, width: '100%' } : { height, width: '100%' }}
         attributionControl={false}
       >
-        <TileLayer
-          url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
-        />
+        <TileLayer url={tiles.url} maxZoom={tiles.maxZoom} className={tiles.className} />
         <MapRecenter lat={lat} lng={lng} />
         <DraggableMarker lat={lat} lng={lng} onDragEnd={onChange} />
       </MapContainer>
       
       {/* Attribution overlay (styled) */}
       <div className="pin-map__credit">
-        © OpenStreetMap contributors
+        {tiles.credit}
       </div>
     </div>
   )

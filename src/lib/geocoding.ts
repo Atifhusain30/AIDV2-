@@ -2,8 +2,37 @@
  * Geocoding Helpers
  * - Reverse geocoding: Converts GPS coordinates to addresses
  * - Address search: Searches for addresses by query
- * Uses OpenStreetMap Nominatim (free, no API key required)
+ * G6: MapTiler geocoding (commercial licence) when VITE_MAPTILER_KEY is set; otherwise the public
+ * OpenStreetMap Nominatim service, which is for development only. See src/lib/mapProvider.ts.
+ * Addresses are personal data — never logged.
  */
+
+import { MAPTILER_KEY, usingMapTiler } from './mapProvider'
+
+/** Bias results toward the launch area (Dallas–Fort Worth) and keep them in the US. */
+const DFW_CENTER = { lng: -97.0, lat: 32.8 }
+
+interface MapTilerFeature {
+  id: string
+  place_name: string
+  center: [number, number]
+  place_type?: string[]
+}
+
+/** "1500 Marilla Street, Dallas, Texas 75202, United States" → without the country. */
+export function cleanMapTilerLabel(placeName: string): string {
+  return placeName.replace(/,\s*United States( of America)?$/i, '').trim()
+}
+
+async function mapTilerGeocode(path: string, params: Record<string, string>, signal: AbortSignal): Promise<MapTilerFeature[]> {
+  const url = new URL(`https://api.maptiler.com/geocoding/${path}.json`)
+  url.searchParams.set('key', MAPTILER_KEY)
+  for (const [key, value] of Object.entries(params)) url.searchParams.set(key, value)
+  const response = await fetch(url.toString(), { signal, headers: { Accept: 'application/json' } })
+  if (!response.ok) throw new Error(`Address lookup failed: ${response.status}`)
+  const data = await response.json() as { features?: MapTilerFeature[] }
+  return Array.isArray(data.features) ? data.features : []
+}
 
 export interface ReverseGeocodeResult {
   label: string
@@ -106,7 +135,6 @@ export async function reverseGeocode(lat: number, lng: number): Promise<ReverseG
   const cacheKey = getCacheKey(lat, lng)
   const cachedLabel = geocodeCache.get(cacheKey)
   if (cachedLabel) {
-    console.log('[Geocoding] Cache hit:', cachedLabel)
     return { label: cachedLabel }
   }
   
@@ -115,13 +143,20 @@ export async function reverseGeocode(lat: number, lng: number): Promise<ReverseG
   const timeoutId = setTimeout(() => controller.abort(), 10000) // 10 second timeout
   
   try {
+    if (usingMapTiler()) {
+      // Most specific match first (street address, then postcode, neighbourhood…).
+      const features = await mapTilerGeocode(`${lng},${lat}`, {}, controller.signal)
+      clearTimeout(timeoutId)
+      const best = features.find((f) => f.place_type?.includes('address')) || features[0]
+      const label = best ? cleanMapTilerLabel(best.place_name) : `${lat.toFixed(5)}, ${lng.toFixed(5)}`
+      geocodeCache.set(cacheKey, label)
+      return { label }
+    }
     const url = new URL('https://nominatim.openstreetmap.org/reverse')
     url.searchParams.set('format', 'jsonv2')
     url.searchParams.set('lat', lat.toString())
     url.searchParams.set('lon', lng.toString())
     url.searchParams.set('addressdetails', '1')
-    
-    console.log('[Geocoding] Fetching address for:', lat, lng)
     
     const response = await fetch(url.toString(), {
       signal: controller.signal,
@@ -153,7 +188,6 @@ export async function reverseGeocode(lat: number, lng: number): Promise<ReverseG
     
     // Cache the result
     geocodeCache.set(cacheKey, label)
-    console.log('[Geocoding] Resolved address:', label)
     
     return {
       label,
@@ -163,11 +197,9 @@ export async function reverseGeocode(lat: number, lng: number): Promise<ReverseG
     clearTimeout(timeoutId)
     
     if (error instanceof Error && error.name === 'AbortError') {
-      console.error('[Geocoding] Request timed out')
       throw new Error('Address lookup timed out')
     }
     
-    console.error('[Geocoding] Error:', error)
     throw error
   }
 }
@@ -204,7 +236,6 @@ export async function searchAddresses(
   const cacheKey = trimmedQuery.toLowerCase()
   const cachedResults = searchCache.get(cacheKey)
   if (cachedResults) {
-    console.log('[Geocoding] Search cache hit:', cacheKey)
     return cachedResults
   }
   
@@ -218,13 +249,28 @@ export async function searchAddresses(
   }
   
   try {
+    if (usingMapTiler()) {
+      const features = await mapTilerGeocode(encodeURIComponent(trimmedQuery), {
+        country: 'us',
+        proximity: `${DFW_CENTER.lng},${DFW_CENTER.lat}`,
+        limit: '6',
+        language: 'en',
+      }, controller.signal)
+      clearTimeout(timeoutId)
+      const suggestions: AddressSuggestion[] = features.map((f) => ({
+        id: f.id,
+        label: cleanMapTilerLabel(f.place_name),
+        lat: f.center[1],
+        lng: f.center[0],
+      }))
+      searchCache.set(cacheKey, suggestions)
+      return suggestions
+    }
     const url = new URL('https://nominatim.openstreetmap.org/search')
     url.searchParams.set('format', 'jsonv2')
     url.searchParams.set('q', trimmedQuery)
     url.searchParams.set('addressdetails', '1')
     url.searchParams.set('limit', '6')
-    
-    console.log('[Geocoding] Searching addresses:', trimmedQuery)
     
     const response = await fetch(url.toString(), {
       signal: controller.signal,
@@ -251,19 +297,15 @@ export async function searchAddresses(
     
     // Cache the results
     searchCache.set(cacheKey, suggestions)
-    console.log('[Geocoding] Found', suggestions.length, 'suggestions')
     
     return suggestions
   } catch (error) {
     clearTimeout(timeoutId)
     
     if (error instanceof Error && error.name === 'AbortError') {
-      // Don't log aborted requests as errors (they're intentional)
-      console.log('[Geocoding] Search aborted')
       throw error
     }
     
-    console.error('[Geocoding] Search error:', error)
     throw error
   }
 }
