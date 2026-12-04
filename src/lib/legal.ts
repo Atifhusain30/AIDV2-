@@ -7,6 +7,14 @@ export const LEGAL_VERSION = '2026-12-04'
 export const TERMS_URL = 'https://getaidapp.com/terms'
 export const PRIVACY_URL = 'https://getaidapp.com/privacy'
 export const SUPPORT_URL = 'https://getaidapp.com/support'
+/** Drivers also accept the Provider Agreement (mirrors server/legal.js). */
+export const PROVIDER_AGREEMENT_VERSION = '2026-12-04'
+export const PROVIDER_AGREEMENT_URL = 'https://getaidapp.com/provider-agreement'
+
+/** The document set a role accepts at sign-up (server/legal.js currentVersionFor). */
+export function legalVersionFor(role: 'customer' | 'driver'): string {
+  return role === 'driver' ? `${LEGAL_VERSION}+provider-${PROVIDER_AGREEMENT_VERSION}` : LEGAL_VERSION
+}
 
 export interface LegalStatus {
   currentVersion: string
@@ -15,6 +23,8 @@ export interface LegalStatus {
   needsAcceptance: boolean
   termsUrl: string
   privacyUrl: string
+  /** Drivers only. */
+  providerAgreementUrl?: string
 }
 
 export function isLegalStatus(value: unknown): value is LegalStatus {

@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import AuthPortal from './AuthPortal'
 import { useAuthStore } from '../../store/useAuthStore'
-import { LEGAL_VERSION } from '../../lib/legal'
+import { LEGAL_VERSION, PROVIDER_AGREEMENT_VERSION } from '../../lib/legal'
 
 beforeEach(() => useAuthStore.setState({ isLoading: false, error: null, notice: null }))
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
@@ -47,8 +47,10 @@ describe('sign in / sign up (first impression)', () => {
     const register = vi.spyOn(useAuthStore.getState(), 'driverRegister').mockResolvedValue(false)
     render(<AuthPortal role="driver" onLoginSuccess={vi.fn()} onSwitchRole={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
-    const box = screen.getByRole('checkbox', { name: /I'm 18 or older and I agree to AID's Terms and Conditions and Privacy Policy/i }) as HTMLInputElement
+    // Drivers also agree to the Provider Agreement.
+    const box = screen.getByRole('checkbox', { name: /I'm 18 or older and I agree to AID's Terms and Conditions, Provider Agreement, and Privacy Policy/i }) as HTMLInputElement
     expect(box.checked).toBe(false)
+    expect(screen.getByRole('link', { name: 'Provider Agreement' }).getAttribute('href')).toBe('https://getaidapp.com/provider-agreement')
     expect(screen.getByRole('link', { name: 'Terms and Conditions' }).getAttribute('href')).toBe('https://getaidapp.com/terms')
     expect(screen.getByRole('link', { name: 'Privacy Policy' }).getAttribute('href')).toBe('https://getaidapp.com/privacy')
     const submit = screen.getByRole('button', { name: 'Create account' }) as HTMLButtonElement
@@ -58,7 +60,14 @@ describe('sign in / sign up (first impression)', () => {
     fireEvent.click(box)
     expect(submit.disabled).toBe(false)
     fireEvent.submit(submit.closest('form')!)
-    await waitFor(() => expect(register).toHaveBeenCalledWith('', '', '', '', '', LEGAL_VERSION))
+    await waitFor(() => expect(register).toHaveBeenCalledWith('', '', '', '', '', `${LEGAL_VERSION}+provider-${PROVIDER_AGREEMENT_VERSION}`))
+  })
+
+  it('customer sign-up agrees to Terms + Privacy only (no Provider Agreement)', () => {
+    render(<AuthPortal role="customer" onLoginSuccess={vi.fn()} onSwitchRole={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
+    expect(screen.getByRole('checkbox', { name: /I agree to AID's Terms and Conditions and Privacy Policy/i })).toBeTruthy()
+    expect(screen.queryByRole('link', { name: 'Provider Agreement' })).toBeNull()
   })
 
   it('sign in has no consent box (existing accounts are asked on the agreement screen instead)', () => {

@@ -6,8 +6,8 @@ const {
 } = require('./verification');
 const { quoteService, PricingError, TOWING } = require('./pricing');
 const { serviceAreaFromEnv, OUTSIDE_SERVICE_AREA_CODE } = require('./serviceArea');
-const { LEGAL_VERSION, legalStatus, checkAcceptance } = require('./legal');
-const { createPayments, PaymentError, DEFAULT_PAYMENT_CONFIG } = require('./payments');
+const { currentVersionFor, legalStatus, checkAcceptance } = require('./legal');
+const { createPayments, PaymentError, DEFAULT_PAYMENT_CONFIG, driverShareCents } = require('./payments');
 const { createPayouts } = require('./payouts');
 const { checkRequest, checkTransition, DEFAULT_REQUEST_EXPIRY_MINUTES } = require('./lifecycle');
 const {
@@ -251,9 +251,11 @@ a{display:inline-block;margin-top:18px;padding:14px 22px;border-radius:14px;back
   // Terms + Privacy Policy acceptance with the 18+ confirmation (legal.js). Version must be current.
   app.post('/api/me/legal-acceptance', authenticate, limit.accountChange, async (req, res, next) => {
     try {
-      const refused = checkAcceptance(req.body);
+      // Drivers' current set includes the Provider Agreement (legal.js currentVersionFor).
+      const version = currentVersionFor(req.auth.profile.role);
+      const refused = checkAcceptance(req.body, version);
       if (refused) return res.status(refused.status).json({ error: refused.error, ...(refused.code ? { code: refused.code } : {}) });
-      const profile = await repository.recordLegalAcceptance(req.auth.identity.id, LEGAL_VERSION);
+      const profile = await repository.recordLegalAcceptance(req.auth.identity.id, version);
       if (!profile) return res.status(404).json({ error: 'Profile not found' });
       res.json(meResponse(profile, req.auth.identity));
     } catch (error) { next(error); }
@@ -695,7 +697,12 @@ a{display:inline-block;margin-top:18px;padding:14px 22px;border-radius:14px;back
       const capability = equipmentCapability(req.auth.profile.driverVehicle.equipmentType);
       // B12: requests from a customer either side has blocked are never listed to this driver.
       const candidates = await repository.listAvailableBookings(capability, boundingBox(from, requestRadiusMiles), driverId);
-      res.json({ status: 'ok', radiusMiles: requestRadiusMiles, requests: nearestWithin(candidates, from, requestRadiusMiles) });
+      // Provider Agreement §8/§11: the driver sees what they will earn before accepting.
+      const shareConfig = payments.config || paymentConfig;
+      const requests = nearestWithin(candidates, from, requestRadiusMiles).map((request) => ({
+        ...request, driverEarnings: driverShareCents(Math.round(Number(request.estimatedPrice || 0) * 100), shareConfig) / 100,
+      }));
+      res.json({ status: 'ok', radiusMiles: requestRadiusMiles, requests });
     } catch (error) { next(error); }
   });
   // Going offline is always allowed (e.g. after credentials lapse or with no vehicle on file);

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 // @ts-ignore -- Node built-in, only in tests
 import { readFileSync } from 'node:fs'
-import { LEGAL_VERSION, PRIVACY_URL, TERMS_URL, isLegalStatus, signupConsented } from './legal'
+import { LEGAL_VERSION, PRIVACY_URL, PROVIDER_AGREEMENT_URL, PROVIDER_AGREEMENT_VERSION, TERMS_URL, isLegalStatus, legalVersionFor, signupConsented } from './legal'
 import { profileToUser } from '../auth/serverProfile'
 
 declare const process: { cwd(): string }
@@ -12,6 +12,10 @@ describe('Terms + Privacy (client mirror of server/legal.js)', () => {
     expect(server).toContain(`const LEGAL_VERSION = '${LEGAL_VERSION}'`)
     expect(server).toContain(`termsUrl: '${TERMS_URL}'`)
     expect(server).toContain(`privacyUrl: '${PRIVACY_URL}'`)
+    expect(server).toContain(`const PROVIDER_AGREEMENT_VERSION = '${PROVIDER_AGREEMENT_VERSION}'`)
+    expect(server).toContain(`const PROVIDER_AGREEMENT_URL = '${PROVIDER_AGREEMENT_URL}'`)
+    expect(legalVersionFor('customer')).toBe(LEGAL_VERSION)
+    expect(legalVersionFor('driver')).toBe(`${LEGAL_VERSION}+provider-${PROVIDER_AGREEMENT_VERSION}`)
   })
 
   it('a sign-up tick only counts for the exact version with the 18+ confirmation', () => {

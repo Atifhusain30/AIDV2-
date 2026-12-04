@@ -9,15 +9,24 @@
  * src/lib/legal.ts (a test keeps them equal).
  */
 const LEGAL_VERSION = '2026-12-04'; // Terms effective 2026-10-12 + Privacy Policy effective 2026-12-04
+// Drivers also accept the Provider Agreement (Terms §3, §12, §25, §46). Bump for a material change to it:
+// only drivers are asked again. Mirrored in src/lib/legal.ts.
+const PROVIDER_AGREEMENT_VERSION = '2026-12-04';
 const LEGAL_DOCUMENTS = Object.freeze({
   termsUrl: 'https://getaidapp.com/terms',
   privacyUrl: 'https://getaidapp.com/privacy',
 });
+const PROVIDER_AGREEMENT_URL = 'https://getaidapp.com/provider-agreement';
+
+/** The document set a role must accept: customers Terms + Privacy; drivers also the Provider Agreement. */
+function currentVersionFor(role) {
+  return role === 'driver' ? `${LEGAL_VERSION}+provider-${PROVIDER_AGREEMENT_VERSION}` : LEGAL_VERSION;
+}
 const LEGAL_ACCEPTANCE_REQUIRED_CODE = 'legal_acceptance_required';
 const LEGAL_VERSION_OUTDATED_CODE = 'legal_version_outdated';
 
 /** What GET /api/me reports. Admins (staff, web only) are not asked. */
-function legalStatus(profile, currentVersion = LEGAL_VERSION) {
+function legalStatus(profile, currentVersion = currentVersionFor(profile && profile.role)) {
   const acceptedVersion = (profile && profile.legalAcceptedVersion) || null;
   const appUser = Boolean(profile) && (profile.role === 'customer' || profile.role === 'driver');
   return {
@@ -26,6 +35,7 @@ function legalStatus(profile, currentVersion = LEGAL_VERSION) {
     acceptedAt: (profile && profile.legalAcceptedAt) || null,
     needsAcceptance: appUser && acceptedVersion !== currentVersion,
     ...LEGAL_DOCUMENTS,
+    ...(profile && profile.role === 'driver' ? { providerAgreementUrl: PROVIDER_AGREEMENT_URL } : {}),
   };
 }
 
@@ -40,4 +50,4 @@ function checkAcceptance(body, currentVersion = LEGAL_VERSION) {
   return null;
 }
 
-module.exports = { LEGAL_VERSION, LEGAL_DOCUMENTS, LEGAL_ACCEPTANCE_REQUIRED_CODE, LEGAL_VERSION_OUTDATED_CODE, legalStatus, checkAcceptance };
+module.exports = { LEGAL_VERSION, PROVIDER_AGREEMENT_VERSION, PROVIDER_AGREEMENT_URL, currentVersionFor, LEGAL_DOCUMENTS, LEGAL_ACCEPTANCE_REQUIRED_CODE, LEGAL_VERSION_OUTDATED_CODE, legalStatus, checkAcceptance };

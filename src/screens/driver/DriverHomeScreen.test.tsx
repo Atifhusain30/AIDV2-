@@ -179,6 +179,21 @@ describe('driver work layout', () => {
     expect(screen.getByRole('alert').textContent).toMatch(/expired/)
   })
 
+  it('a job offer shows what the driver earns (Provider Agreement §8/§11), not the customer price', async () => {
+    setDriver({ verificationStatus: 'verified', isVerified: true, credentialsValidUntil: '2099-01-01', vehicle: TOW_TRUCK })
+    const tow = {
+      id: 'tow-9', service: { id: 'towing', name: 'Towing', description: '', basePrice: 95, estimatedTime: 60 }, status: 'searching',
+      location: { address: 'Approximate pickup area', lat: 32.78, lng: -96.8 }, estimatedPrice: 95, driverEarnings: 76, createdAt: new Date(), expiresAt: new Date(Date.now() + 600000),
+    }
+    vi.spyOn(apiService, 'getDriverActiveBooking').mockResolvedValue({ success: true, data: null })
+    vi.spyOn(apiService, 'getServiceRequests').mockResolvedValue({ success: true, data: { status: 'ok', radiusMiles: 25, requests: [tow as never] } })
+    useDriverStore.setState({ isOnline: true, incomingRequests: [tow as never] })
+    render(<DriverHomeScreen onOpenOnboarding={vi.fn()} onOpenVehicle={vi.fn()} onOpenSettings={vi.fn()} onOpenActiveJob={vi.fn()} />)
+    const card = await screen.findByRole('article', { name: 'Towing request' })
+    expect(card.textContent).toMatch(/You earn\s*\$76\b/)
+    expect(card.textContent).not.toMatch(/\$95/)
+  })
+
   it('shows why the server refused an accept and refreshes the list to compatible jobs only', async () => {
     const lightDuty = { ...TOW_TRUCK, model: 'Transit', equipmentType: 'light_duty' }
     setDriver({ verificationStatus: 'verified', isVerified: true, credentialsValidUntil: '2099-01-01', vehicle: lightDuty })

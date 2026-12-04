@@ -325,6 +325,8 @@ export interface ServiceRequest {
   expiresAt: Date // Request expires if not accepted
   /** Estimated road miles from the driver's current location (server-computed). */
   distanceMiles?: number
+  /** What the driver earns for this job (server-computed share, Provider Agreement §11). */
+  driverEarnings?: number
 }
 
 // Auth State

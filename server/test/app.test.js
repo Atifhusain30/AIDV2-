@@ -821,12 +821,12 @@ test('service catalog lists which equipment can perform each service', async () 
 // B8: drivers only see open requests near where they are now, nearest first, with the distance.
 const at = (dLat, dLng = 0) => ({ address: 'x', lat: DALLAS.lat + dLat, lng: DALLAS.lng + dLng });
 function seedNearbyJobs(bookings) {
-  const open = (id, serviceType, location, extra = {}) => bookings.set(id, { id, status: 'searching', customerId: 'customer-1', serviceType, location, createdAt: new Date(), ...extra });
+  const open = (id, serviceType, location, extra = {}) => bookings.set(id, { id, status: 'searching', customerId: 'customer-1', serviceType, location, createdAt: new Date(), estimatedPrice: 79, ...extra });
   open('mid', 'battery_jump', at(0.1)); // ≈ 8.6 road mi
   open('far', 'battery_jump', at(1)); // ≈ 86 road mi
   open('near', 'flat_tire', at(0.05)); // ≈ 4.3 road mi
   open('edge-out', 'lockout', at(0.3)); // inside the lat/lng box, but ≈ 25.9 road mi
-  open('near-tow', 'towing', at(0.02)); // ≈ 1.7 road mi
+  open('near-tow', 'towing', at(0.02), { estimatedPrice: 95.33 }); // ≈ 1.7 road mi
 }
 
 test('request list: only requests within the radius, nearest first, with distance in miles', async () => {
@@ -839,6 +839,12 @@ test('request list: only requests within the radius, nearest first, with distanc
   assert.deepEqual(list.body.requests.map((job) => job.id), ['near-tow', 'near', 'mid']);
   assert.deepEqual(list.body.requests.map((job) => job.distanceMiles), [1.7, 4.3, 8.6]);
   assert.ok(list.body.requests.every((job) => job.pickup === undefined), 'exact pickup is never sent with the list');
+  // Provider Agreement §8/§11: each offer shows the driver's share (default 80%, rounded down to the cent).
+  for (const job of list.body.requests) {
+    assert.ok(job.estimatedPrice > 0);
+    assert.equal(job.driverEarnings, Math.floor(Math.round(job.estimatedPrice * 100) * 0.8) / 100);
+  }
+  assert.deepEqual(list.body.requests.map((job) => job.driverEarnings), [76.26, 63.2, 63.2]);
 });
 
 test('request list: equipment and distance filters combine', async () => {

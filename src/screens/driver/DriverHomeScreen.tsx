@@ -218,7 +218,9 @@ export default function DriverHomeScreen({ onOpenOnboarding, onOpenVehicle, onOp
                     <strong>{request.service.name}</strong>
                     <p>{request.customerName || 'Nearby customer'}</p>
                   </div>
-                  <span className="driver-request__price">{formatPrice(request.estimatedPrice)}</span>
+                  {typeof request.driverEarnings === 'number'
+                    ? <span className="driver-request__price"><small>You earn</small> {formatPrice(request.driverEarnings)}</span>
+                    : <span className="driver-request__price">{formatPrice(request.estimatedPrice)}</span>}
                 </div>
                 <p className="driver-request__where">
                   <MapPin size={15} aria-hidden="true" /> <span>{request.location.address}</span>

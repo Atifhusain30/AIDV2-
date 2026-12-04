@@ -77,6 +77,18 @@ describe('Terms + Privacy agreement screen', () => {
     expect((screen.getByRole('checkbox') as HTMLInputElement).checked).toBe(false)
   })
 
+  it('drivers also see and agree to the Provider Agreement', async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null)
+    const driverLegal = { ...NEEDS, currentVersion: '2026-12-04+provider-2026-12-04', providerAgreementUrl: 'https://getaidapp.com/provider-agreement' }
+    render(<LegalConsentGate legal={driverLegal} />)
+    fireEvent.click(await screen.findByRole('button', { name: /Provider Agreement/ }))
+    expect(open).toHaveBeenCalledWith('https://getaidapp.com/provider-agreement', '_blank', 'noopener,noreferrer')
+    fireEvent.click(screen.getByRole('checkbox', { name: /Terms and Conditions, Provider Agreement, and Privacy Policy/i }))
+    fireEvent.click(screen.getByRole('button', { name: 'Agree and continue' }))
+    await waitFor(() => expect(apiService.acceptLegal).toHaveBeenCalledWith('2026-12-04+provider-2026-12-04'))
+    open.mockRestore()
+  })
+
   it('“Not now” signs out instead of letting the app open', async () => {
     render(<LegalConsentGate legal={NEEDS} />)
     fireEvent.click(await screen.findByRole('button', { name: /sign out/i }))

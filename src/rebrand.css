@@ -285,7 +285,8 @@ body::before { content: ""; position: fixed; z-index: 44; top: 0; right: 0; left
 .driver-request__icon { display: grid; flex: none; place-items: center; width: 44px; height: 44px; border-radius: var(--aid-radius-sm); background: var(--aid-surface-3); color: var(--aid-ivory); }
 .driver-request__top strong { display: block; font-size: var(--aid-fs-md); font-weight: 700; }
 .driver-request__top p { margin-top: 2px; color: var(--aid-text-3); font-size: var(--aid-fs-sm); }
-.driver-request__price { font-size: var(--aid-fs-lg); font-weight: 700; }
+.driver-request__price { font-size: var(--aid-fs-lg); font-weight: 700; text-align: right; }
+.driver-request__price small { display: block; font-size: var(--aid-fs-xs); font-weight: 500; color: var(--aid-text-2); }
 .driver-request__where { display: flex; align-items: center; gap: 8px; color: var(--aid-text-2); font-size: var(--aid-fs-sm); }
 .driver-request__where > svg { flex: none; color: var(--aid-text-3); }
 .driver-request__where > span:nth-of-type(1) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

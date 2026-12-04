@@ -2,8 +2,14 @@
  * Driver settings: who is signed in, documents and vehicle, help & safety, log out. Real data only.
  */
 
-import { Banknote, ChevronLeft, ExternalLink, FileCheck2, FileText, LifeBuoy, LogOut, ShieldCheck, Truck } from 'lucide-react'
-import { openExternal, PRIVACY_URL, TERMS_URL } from '../../lib/legal'
+import { useState } from 'react'
+import { AlertCircle, Banknote, ChevronLeft, ExternalLink, FileCheck2, FileSignature, FileText, LifeBuoy, LogOut, ShieldCheck, Trash2, Truck } from 'lucide-react'
+import { openExternal, PRIVACY_URL, PROVIDER_AGREEMENT_URL, TERMS_URL } from '../../lib/legal'
+import { apiService } from '../../services/api'
+import { signOut } from '../../auth/signOut'
+import { formatPrice } from '../../lib/money'
+import BottomSheet from '../../components/ui/BottomSheet'
+import Button from '../../components/ui/Button'
 import { useAuthStore } from '../../store/useAuthStore'
 import { driverVehicleSummary } from '../../lib/driverVehicle'
 import type { Driver } from '../../types'
@@ -22,6 +28,31 @@ export default function DriverSettingsScreen({ onBack, onOpenDocuments, onOpenVe
 }) {
   const user = useAuthStore((state) => state.user) as Driver | null
   const name = user ? [user.firstName, user.lastName].filter(Boolean).join(' ') : ''
+  // App Store 5.1.1(v): every account can be deleted in the app — drivers too.
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [deleting, setDeleting] = useState(false)
+  const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [unsent, setUnsent] = useState(0)
+
+  const openDelete = () => {
+    setDeleteError(null)
+    setConfirmDelete(true)
+    // Provider Agreement §21: earnings not yet sent to Stripe — say so before they delete.
+    void apiService.getDriverEarnings().then((result) => setUnsent(result.success && result.data ? result.data.pending : 0)).catch(() => setUnsent(0))
+  }
+
+  const deleteAccount = async () => {
+    setDeleting(true)
+    setDeleteError(null)
+    const result = await apiService.deleteAccount()
+    setDeleting(false)
+    if (!result.success) {
+      setDeleteError(result.error || 'Unable to delete your account. Please try again.')
+      return
+    }
+    setConfirmDelete(false)
+    void signOut('deleted')
+  }
 
   return (
     <>
@@ -62,6 +93,7 @@ export default function DriverSettingsScreen({ onBack, onOpenDocuments, onOpenVe
         <SectionHeader id="driver-settings-legal" title="Legal" />
         <List>
           <ListRow icon={<FileText size={19} />} title="Terms and Conditions" trailing={<ExternalLink size={16} aria-hidden="true" />} chevron={false} onClick={() => openExternal(TERMS_URL)} />
+          <ListRow icon={<FileSignature size={19} />} title="Provider Agreement" trailing={<ExternalLink size={16} aria-hidden="true" />} chevron={false} onClick={() => openExternal(PROVIDER_AGREEMENT_URL)} />
           <ListRow icon={<ShieldCheck size={19} />} title="Privacy Policy" trailing={<ExternalLink size={16} aria-hidden="true" />} chevron={false} onClick={() => openExternal(PRIVACY_URL)} />
         </List>
       </section>
@@ -69,8 +101,28 @@ export default function DriverSettingsScreen({ onBack, onOpenDocuments, onOpenVe
       <section className="ui-section" aria-label="Sign out">
         <List>
           <ListRow icon={<LogOut size={19} />} title="Log out" chevron={false} onClick={onLogout} />
+          <ListRow icon={<Trash2 size={19} />} title="Delete account" tone="danger" chevron={false} hasPopup onClick={openDelete} />
         </List>
       </section>
+
+      {confirmDelete && (
+        <BottomSheet title="Permanently delete account?" titleId="driver-delete-title" describedBy="driver-delete-text" role="alertdialog" showClose={false}
+          dismissible={!deleting} onClose={() => setConfirmDelete(false)}
+          footer={(
+            <>
+              {deleteError && <p role="alert" className="ui-alert ui-alert--danger"><AlertCircle size={16} aria-hidden="true" /> {deleteError}</p>}
+              <Button variant="destructive" block size="lg" loading={deleting} loadingLabel="Deleting account…" onClick={() => void deleteAccount()}>Delete my account permanently</Button>
+              <Button variant="secondary" block disabled={deleting} onClick={() => setConfirmDelete(false)}>Keep my account</Button>
+            </>
+          )}>
+          <p id="driver-delete-text" className="sheet-text">This removes your driver account, documents, vehicle details and job history. Earnings already sent to your Stripe account stay there. This cannot be undone.</p>
+          {unsent > 0 && (
+            <p className="ui-alert ui-alert--warning" role="note">
+              <AlertCircle size={16} aria-hidden="true" /> You have {formatPrice(unsent)} in earnings that haven't been sent yet. Finish payout setup in Earnings &amp; payouts, or contact support before deleting, so you don't lose them.
+            </p>
+          )}
+        </BottomSheet>
+      )}
     </>
   )
 }

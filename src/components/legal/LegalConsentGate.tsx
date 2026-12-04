@@ -6,7 +6,7 @@
  * Acceptance is recorded by the server (POST /api/me/legal-acceptance), never only on the phone.
  */
 import { useEffect, useRef, useState } from 'react'
-import { AlertCircle, ExternalLink, FileText, ShieldCheck } from 'lucide-react'
+import { AlertCircle, ExternalLink, FileSignature, FileText, ShieldCheck } from 'lucide-react'
 import AidBrand from '../brand/AidBrand'
 import Button from '../ui/Button'
 import { List, ListRow } from '../ui/ListRow'
@@ -80,20 +80,26 @@ export default function LegalConsentGate({ legal }: { legal: LegalStatus }) {
         <header className="auth__top"><AidBrand compact /></header>
         <div className="auth__intro">
           <h1>{updated ? "We've updated our terms" : 'Before you continue'}</h1>
-          <p>{updated
-            ? 'Please review the updated Terms and Conditions and Privacy Policy. You need to agree to keep using AID.'
-            : 'AID connects you with independent roadside providers. Please review and agree to our Terms and Conditions and Privacy Policy.'}</p>
+          <p>{legal.providerAgreementUrl
+            ? 'As an independent provider on AID, please review and agree to our Terms and Conditions, Provider Agreement and Privacy Policy.'
+            : updated
+              ? 'Please review the updated Terms and Conditions and Privacy Policy. You need to agree to keep using AID.'
+              : 'AID connects you with independent roadside providers. Please review and agree to our Terms and Conditions and Privacy Policy.'}</p>
         </div>
 
         <List>
           <ListRow icon={<FileText size={19} />} title="Terms and Conditions" subtitle="Opens getaidapp.com"
             trailing={<ExternalLink size={16} aria-hidden="true" />} chevron={false} onClick={() => openExternal(legal.termsUrl)} />
+          {legal.providerAgreementUrl && (
+            <ListRow icon={<FileSignature size={19} />} title="Provider Agreement" subtitle="For drivers · opens getaidapp.com"
+              trailing={<ExternalLink size={16} aria-hidden="true" />} chevron={false} onClick={() => openExternal(legal.providerAgreementUrl!)} />
+          )}
           <ListRow icon={<ShieldCheck size={19} />} title="Privacy Policy" subtitle="Opens getaidapp.com"
             trailing={<ExternalLink size={16} aria-hidden="true" />} chevron={false} onClick={() => openExternal(legal.privacyUrl)} />
         </List>
 
         <form className="auth__form legal-gate__form" onSubmit={(event) => { event.preventDefault(); void submit() }}>
-          <LegalConsentCheckbox checked={agreed} onChange={setAgreed} />
+          <LegalConsentCheckbox checked={agreed} onChange={setAgreed} providerAgreementUrl={legal.providerAgreementUrl} />
           {error && <p className="ui-alert ui-alert--danger auth__message" role="alert"><AlertCircle size={16} aria-hidden="true" /> <span>{error}</span></p>}
           <Button type="submit" block size="lg" disabled={!agreed} loading={saving} loadingLabel="Saving…">Agree and continue</Button>
         </form>

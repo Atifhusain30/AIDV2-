@@ -10,7 +10,7 @@ import { AlertCircle, ArrowLeftRight, CheckCircle2, Eye, EyeOff, MailCheck } fro
 import AidBrand from '../brand/AidBrand'
 import Button from '../ui/Button'
 import { useAuthStore } from '../../store/useAuthStore'
-import { LEGAL_VERSION } from '../../lib/legal'
+import { legalVersionFor, PROVIDER_AGREEMENT_URL } from '../../lib/legal'
 import LegalConsentCheckbox from '../legal/LegalConsentCheckbox'
 
 type PortalRole = 'customer' | 'driver'
@@ -66,10 +66,10 @@ export default function AuthPortal({ role, onLoginSuccess, onSwitchRole }: AuthP
     const success = isDriver
       ? isLogin
         ? await driverLogin(email, password)
-        : await driverRegister(email, password, firstName, lastName, phone, LEGAL_VERSION)
+        : await driverRegister(email, password, firstName, lastName, phone, legalVersionFor('driver'))
       : isLogin
         ? await customerLogin(email, password)
-        : await customerRegister(email, password, firstName, lastName, phone, LEGAL_VERSION)
+        : await customerRegister(email, password, firstName, lastName, phone, legalVersionFor('customer'))
 
     if (success) onLoginSuccess()
   }
@@ -175,7 +175,7 @@ export default function AuthPortal({ role, onLoginSuccess, onSwitchRole }: AuthP
                 </div>
               </div>
 
-              {!isLogin && <LegalConsentCheckbox checked={agreed} onChange={setAgreed} />}
+              {!isLogin && <LegalConsentCheckbox checked={agreed} onChange={setAgreed} providerAgreementUrl={isDriver ? PROVIDER_AGREEMENT_URL : undefined} />}
 
               {problem && (
                 <p id={ids.message} className="ui-alert ui-alert--danger auth__message" role="alert"><AlertCircle size={16} aria-hidden="true" /> <span>{problem}</span></p>
