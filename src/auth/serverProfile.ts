@@ -7,6 +7,7 @@
 
 import type { Customer, Driver, ServiceType, VerificationStatus, DriverVehicle } from '../types'
 import { API_BASE_URL } from '../services/apiBase'
+import { isLegalStatus, type LegalStatus } from '../lib/legal'
 
 export interface ApiProfile {
   id: string
@@ -28,6 +29,8 @@ export interface ApiProfile {
   totalJobs?: number
   specializations?: ServiceType[]
   driverVehicle?: DriverVehicle | null
+  /** Terms + Privacy acceptance (server/legal.js). */
+  legal?: LegalStatus
 }
 
 export type ProfileResult =
@@ -66,6 +69,7 @@ export function profileToUser(profile: ApiProfile): Customer | Driver {
     firstName: profile.firstName || profile.email?.split('@')[0] || 'AID',
     lastName: profile.lastName || '',
     createdAt: new Date(profile.createdAt || Date.now()),
+    ...(isLegalStatus(profile.legal) ? { legal: profile.legal } : {}),
   }
   if (profile.role === 'driver') {
     return {

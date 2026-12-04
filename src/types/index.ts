@@ -67,6 +67,8 @@ export interface UserBase {
   lastName: string
   role: UserRole
   createdAt: Date
+  /** Terms + Privacy acceptance from the server (GET /api/me). Missing = unknown, never assumed. */
+  legal?: import('../lib/legal').LegalStatus
 }
 
 // Customer Profile

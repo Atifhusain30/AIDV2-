@@ -6,7 +6,8 @@
  */
 
 import { useState } from 'react'
-import { AlertCircle, CreditCard, LifeBuoy, LogOut, MapPin, Settings, Trash2 } from 'lucide-react'
+import { AlertCircle, CreditCard, ExternalLink, FileText, LifeBuoy, LogOut, MapPin, Settings, ShieldCheck, Trash2 } from 'lucide-react'
+import { openExternal, PRIVACY_URL, TERMS_URL } from '../lib/legal'
 import AidBrand from '../components/brand/AidBrand'
 import { useAppStore } from '../store/useAppStore'
 import { useAuthStore } from '../store/useAuthStore'
@@ -105,7 +106,7 @@ export default function ProfileScreen() {
           )}
           <ListRow icon={<LifeBuoy size={19} />} title="Help & support" subtitle="Report a problem, get answers" onClick={() => setShowHelp(true)} />
           <SafetyMenuItem audience="customer" />
-          <ListRow icon={<Settings size={19} />} title="Settings" subtitle={isAuthenticated ? 'Location, delete account' : 'Location'} hasPopup onClick={() => setShowSettings(true)} />
+          <ListRow icon={<Settings size={19} />} title="Settings" subtitle={isAuthenticated ? 'Location, legal, delete account' : 'Location, legal'} hasPopup onClick={() => setShowSettings(true)} />
         </List>
       </section>
 
@@ -122,6 +123,9 @@ export default function ProfileScreen() {
         <BottomSheet title="Settings" closeLabel="Close settings" onClose={() => setShowSettings(false)}>
           <List>
             <ListRow icon={<MapPin size={19} />} title="Location" subtitle="Where help should arrive" hasPopup onClick={() => { setShowSettings(false); setActiveModal('locationConfirm') }} />
+            {/* Terms §7/§29: the Privacy Policy (and Terms) are available under Settings. */}
+            <ListRow icon={<FileText size={19} />} title="Terms and Conditions" trailing={<ExternalLink size={16} aria-hidden="true" />} chevron={false} onClick={() => openExternal(TERMS_URL)} />
+            <ListRow icon={<ShieldCheck size={19} />} title="Privacy Policy" trailing={<ExternalLink size={16} aria-hidden="true" />} chevron={false} onClick={() => openExternal(PRIVACY_URL)} />
             {isAuthenticated && (
               <ListRow icon={<Trash2 size={19} />} title="Delete account" tone="danger" chevron={false} hasPopup onClick={() => { setShowSettings(false); setShowDeleteConfirmation(true) }} />
             )}

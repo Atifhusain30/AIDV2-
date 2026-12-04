@@ -34,7 +34,9 @@ test('signed-in users cannot escalate privileges or tamper with server-owned dat
     assert.equal(ok.data[0].first_name, 'Renamed');
 
     // Forbidden: privilege escalation and server-owned fields.
-    for (const patch of [{ role: 'admin' }, { status: 'suspended' }, { session_version: 99 }]) {
+    for (const patch of [{ role: 'admin' }, { status: 'suspended' }, { session_version: 99 },
+      // Terms + Privacy acceptance is recorded only by the API (POST /api/me/legal-acceptance).
+      { legal_accepted_version: '2099-01-01' }, { legal_accepted_at: new Date().toISOString() }, { age_confirmed_at: new Date().toISOString() }]) {
       const attempt = await client.from('profiles').update(patch).eq('id', userId);
       assert.ok(attempt.error, `profiles update ${JSON.stringify(patch)} must be rejected`);
     }

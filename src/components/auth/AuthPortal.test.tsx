@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import AuthPortal from './AuthPortal'
 import { useAuthStore } from '../../store/useAuthStore'
+import { LEGAL_VERSION } from '../../lib/legal'
 
 beforeEach(() => useAuthStore.setState({ isLoading: false, error: null, notice: null }))
 afterEach(() => { cleanup(); vi.restoreAllMocks() })
@@ -34,11 +35,36 @@ describe('sign in / sign up (first impression)', () => {
     render(<AuthPortal role="customer" onLoginSuccess={vi.fn()} onSwitchRole={vi.fn()} />)
     fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
     fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'alex@example.com' } })
+    fireEvent.click(screen.getByRole('checkbox', { name: /18 or older/i }))
     fireEvent.submit(screen.getByRole('button', { name: 'Create account' }).closest('form')!)
     expect(await screen.findByRole('heading', { name: 'Check your email' })).toBeTruthy()
     expect(screen.getByText('alex@example.com')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Back to sign in' }))
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Welcome back' })).toBeTruthy())
+  })
+
+  it('Terms + 18+: sign-up cannot be submitted until the box is ticked; the ticked version is sent', async () => {
+    const register = vi.spyOn(useAuthStore.getState(), 'driverRegister').mockResolvedValue(false)
+    render(<AuthPortal role="driver" onLoginSuccess={vi.fn()} onSwitchRole={vi.fn()} />)
+    fireEvent.click(screen.getByRole('button', { name: 'Create account' }))
+    const box = screen.getByRole('checkbox', { name: /I'm 18 or older and I agree to AID's Terms and Conditions and Privacy Policy/i }) as HTMLInputElement
+    expect(box.checked).toBe(false)
+    expect(screen.getByRole('link', { name: 'Terms and Conditions' }).getAttribute('href')).toBe('https://getaidapp.com/terms')
+    expect(screen.getByRole('link', { name: 'Privacy Policy' }).getAttribute('href')).toBe('https://getaidapp.com/privacy')
+    const submit = screen.getByRole('button', { name: 'Create account' }) as HTMLButtonElement
+    expect(submit.disabled).toBe(true)
+    fireEvent.submit(submit.closest('form')!)
+    expect(register).not.toHaveBeenCalled()
+    fireEvent.click(box)
+    expect(submit.disabled).toBe(false)
+    fireEvent.submit(submit.closest('form')!)
+    await waitFor(() => expect(register).toHaveBeenCalledWith('', '', '', '', '', LEGAL_VERSION))
+  })
+
+  it('sign in has no consent box (existing accounts are asked on the agreement screen instead)', () => {
+    render(<AuthPortal role="customer" onLoginSuccess={vi.fn()} onSwitchRole={vi.fn()} />)
+    expect(screen.queryByRole('checkbox')).toBeNull()
+    expect((screen.getByRole('button', { name: 'Sign in' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
   it('shows a sent reset link as a confirmation, and a sign-in error as an alert tied to the fields', () => {

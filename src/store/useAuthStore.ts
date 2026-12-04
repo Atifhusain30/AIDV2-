@@ -19,9 +19,9 @@ interface AuthStore extends AuthState {
   notice: string | null
 
   customerLogin: (email: string, password: string) => Promise<boolean>
-  customerRegister: (email: string, password: string, firstName: string, lastName: string, phone: string) => Promise<boolean>
+  customerRegister: (email: string, password: string, firstName: string, lastName: string, phone: string, acceptedLegalVersion?: string) => Promise<boolean>
   driverLogin: (email: string, password: string) => Promise<boolean>
-  driverRegister: (email: string, password: string, firstName: string, lastName: string, phone: string) => Promise<boolean>
+  driverRegister: (email: string, password: string, firstName: string, lastName: string, phone: string, acceptedLegalVersion?: string) => Promise<boolean>
   requestPasswordReset: (email: string) => Promise<boolean>
   continueAsGuest: () => boolean
   restoreSession: () => Promise<void>
@@ -67,9 +67,9 @@ export const useAuthStore = create<AuthStore>()((set, get) => ({
     return false
   },
 
-  customerRegister: async (email, password, firstName, lastName, phone) => {
+  customerRegister: async (email, password, firstName, lastName, phone, acceptedLegalVersion) => {
     set({ isLoading: true, error: null, notice: null })
-    const result = await managedAuth.register('customer', { email, password, firstName, lastName, phone })
+    const result = await managedAuth.register('customer', { email, password, firstName, lastName, phone, acceptedLegalVersion })
 
     if (result.success && result.data) {
       set(signedIn(result.data))
@@ -98,9 +98,9 @@ export const useAuthStore = create<AuthStore>()((set, get) => ({
     return false
   },
 
-  driverRegister: async (email, password, firstName, lastName, phone) => {
+  driverRegister: async (email, password, firstName, lastName, phone, acceptedLegalVersion) => {
     set({ isLoading: true, error: null, notice: null })
-    const result = await managedAuth.register('driver', { email, password, firstName, lastName, phone })
+    const result = await managedAuth.register('driver', { email, password, firstName, lastName, phone, acceptedLegalVersion })
 
     if (result.success && result.data) {
       set(signedIn(result.data))

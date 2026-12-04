@@ -6,6 +6,7 @@ const {
 } = require('./verification');
 const { quoteService, PricingError, TOWING } = require('./pricing');
 const { serviceAreaFromEnv, OUTSIDE_SERVICE_AREA_CODE } = require('./serviceArea');
+const { LEGAL_VERSION, legalStatus, checkAcceptance } = require('./legal');
 const { createPayments, PaymentError, DEFAULT_PAYMENT_CONFIG } = require('./payments');
 const { createPayouts } = require('./payouts');
 const { checkRequest, checkTransition, DEFAULT_REQUEST_EXPIRY_MINUTES } = require('./lifecycle');
@@ -81,6 +82,12 @@ const SERVICE_CATALOG = Object.freeze({
 const publicService = (service) => ({ available: true, requiresDropoff: false, ...service, equipmentTypes: SERVICE_EQUIPMENT[service.id] || [] });
 const cleanLocation = (location) => ({ address: location.address.trim().slice(0, 300), lat: location.lat, lng: location.lng });
 
+
+/** GET /api/me body: the profile (raw acceptance columns replaced by the `legal` status) + email. */
+function meResponse(profile, identity) {
+  const { legalAcceptedVersion: _version, legalAcceptedAt: _at, ...rest } = profile;
+  return { ...rest, email: (identity && identity.email) || '', legal: legalStatus(profile) };
+}
 
 function validCoordinates(location) {
   return Boolean(location) && Number.isFinite(location.lat) && location.lat >= -90 && location.lat <= 90 &&
@@ -240,7 +247,17 @@ a{display:inline-block;margin-top:18px;padding:14px 22px;border-radius:14px;back
     next();
   }
 
-  app.get('/api/me', authenticate, (req, res) => res.json({ ...req.auth.profile, email: req.auth.identity.email || '' }));
+  app.get('/api/me', authenticate, (req, res) => res.json(meResponse(req.auth.profile, req.auth.identity)));
+  // Terms + Privacy Policy acceptance with the 18+ confirmation (legal.js). Version must be current.
+  app.post('/api/me/legal-acceptance', authenticate, limit.accountChange, async (req, res, next) => {
+    try {
+      const refused = checkAcceptance(req.body);
+      if (refused) return res.status(refused.status).json({ error: refused.error, ...(refused.code ? { code: refused.code } : {}) });
+      const profile = await repository.recordLegalAcceptance(req.auth.identity.id, LEGAL_VERSION);
+      if (!profile) return res.status(404).json({ error: 'Profile not found' });
+      res.json(meResponse(profile, req.auth.identity));
+    } catch (error) { next(error); }
+  });
   app.patch('/api/me', authenticate, limit.accountChange, async (req, res, next) => {
     try {
       const current = req.auth.profile;
@@ -249,7 +266,8 @@ a{display:inline-block;margin-top:18px;padding:14px 22px;border-radius:14px;back
         lastName: typeof req.body.lastName === 'string' ? req.body.lastName.trim().slice(0, 100) : current.lastName,
         phone: typeof req.body.phone === 'string' ? req.body.phone.trim().slice(0, 40) : current.phone,
       };
-      res.json(await repository.updateProfile(req.auth.identity.id, patch));
+      const updated = await repository.updateProfile(req.auth.identity.id, patch);
+      res.json(updated ? meResponse(updated, req.auth.identity) : updated);
     } catch (error) { next(error); }
   });
   app.delete('/api/me', authenticate, limit.accountChange, async (req, res, next) => {

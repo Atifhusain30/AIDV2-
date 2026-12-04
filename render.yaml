@@ -44,5 +44,7 @@ services:
         sync: false
       - key: STRIPE_WEBHOOK_SECRET
         sync: false
-      - key: SUPPORT_EMAIL
-        sync: false
+      - key: SUPPORT_EMAIL     # public contact from the Terms (§47) — shown in Help & Support
+        value: support@getaidapp.com
+      - key: SUPPORT_PHONE
+        value: "(817) 913-6185"

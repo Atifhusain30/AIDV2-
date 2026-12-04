@@ -34,6 +34,12 @@ function buildHarness(stripe = null, accountAdmin = null) {
     async getProfile(userId) {
       return Object.values(users).find((user) => user.id === userId) || null;
     },
+    async recordLegalAcceptance(userId, version) {
+      const user = Object.values(users).find((item) => item.id === userId);
+      if (!user) return null;
+      Object.assign(user, { legalAcceptedVersion: version, legalAcceptedAt: new Date().toISOString() });
+      return user;
+    },
     // Mirrors the partial unique index: a second active booking for the same customer is refused.
     async createBooking(input) {
       if ([...bookings.values()].some((item) => item.customerId === input.customerId && ACTIVE.includes(item.status))) {
@@ -177,6 +183,40 @@ test('health endpoint is available without authentication', async () => {
   const response = await request(app).get('/health');
   assert.equal(response.status, 200);
   assert.equal(response.body.status, 'ok');
+});
+
+test('Terms + Privacy: GET /api/me says when acceptance is needed; acceptance needs 18+ and the current version', async () => {
+  const { LEGAL_VERSION } = require('../legal');
+  const { app } = buildHarness();
+  const me = async (token) => (await request(app).get('/api/me').set('Authorization', `Bearer ${token}`)).body;
+  const accept = (token, body) => request(app).post('/api/me/legal-acceptance').set('Authorization', `Bearer ${token}`).send(body);
+
+  const before = await me('customerToken');
+  assert.deepEqual(before.legal, {
+    currentVersion: LEGAL_VERSION, acceptedVersion: null, acceptedAt: null, needsAcceptance: true,
+    termsUrl: 'https://getaidapp.com/terms', privacyUrl: 'https://getaidapp.com/privacy',
+  });
+  assert.equal('legalAcceptedVersion' in before, false, 'raw columns are not exposed');
+  assert.equal((await me('adminToken')).legal.needsAcceptance, false, 'staff (admin site) are not asked');
+
+  assert.equal((await request(app).post('/api/me/legal-acceptance').send({ version: LEGAL_VERSION, ageConfirmed: true })).status, 401);
+  const noAge = await accept('customerToken', { version: LEGAL_VERSION });
+  assert.equal(noAge.status, 400);
+  assert.match(noAge.body.error, /18 or older/);
+  assert.equal((await accept('customerToken', { version: LEGAL_VERSION, ageConfirmed: 'yes' })).status, 400, 'only literal true counts');
+  const old = await accept('customerToken', { version: '2020-01-01', ageConfirmed: true });
+  assert.equal(old.status, 409);
+  assert.equal(old.body.code, 'legal_version_outdated');
+  assert.equal((await me('customerToken')).legal.needsAcceptance, true, 'refusals record nothing');
+
+  const ok = await accept('customerToken', { version: LEGAL_VERSION, ageConfirmed: true });
+  assert.equal(ok.status, 200);
+  assert.equal(ok.body.legal.needsAcceptance, false);
+  assert.equal(ok.body.legal.acceptedVersion, LEGAL_VERSION);
+  assert.ok(ok.body.legal.acceptedAt);
+  assert.equal(ok.body.role, 'customer');
+  assert.equal((await me('customerToken')).legal.needsAcceptance, false);
+  assert.equal((await me('otherCustomerToken')).legal.needsAcceptance, true, 'only the caller is affected');
 });
 
 test('protected endpoints reject missing bearer tokens', async () => {

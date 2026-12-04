@@ -1096,6 +1096,12 @@ a.ui-row:active, .ui-segmented button:active, .choice:active { background: var(-
 .auth__done .ui-btn { margin-top: 18px; }
 .auth__muted { color: var(--aid-text-3) !important; font-size: var(--aid-fs-sm) !important; }
 .auth__muted strong { color: var(--aid-ivory); font-weight: 600; }
+/* Terms + Privacy consent (sign-up form and the agreement screen): flat, 44 pt target. */
+.legal-consent { display: grid; grid-template-columns: 44px 1fr; align-items: start; gap: 4px; }
+.legal-consent__box { width: 22px; height: 22px; margin: 11px; accent-color: var(--aid-signal-strong); cursor: pointer; }
+.legal-consent__text { padding-top: 10px; color: var(--aid-text-2); font-size: var(--aid-fs-sm); line-height: 1.5; }
+.legal-consent__text a { color: var(--aid-signal-strong); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.legal-gate .ui-list { margin: 8px 0 20px; }
 .auth__done-icon { display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: 6px; border-radius: 50%; background: var(--aid-signal-tint); color: var(--aid-signal-strong); }
 .auth__done-icon--ok { background: rgba(112, 223, 169, .12); color: var(--aid-success); }
 .auth__done-icon--error { background: rgba(255, 107, 95, .1); color: var(--aid-danger-text); }

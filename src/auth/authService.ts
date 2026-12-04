@@ -51,6 +51,8 @@ export type RegistrationInput = {
   firstName: string
   lastName: string
   phone: string
+  /** The Terms/Privacy version the person ticked “I'm 18+ and agree” for on the sign-up form. */
+  acceptedLegalVersion?: string
 }
 
 // Supabase signs out every device by default; leaving or rejecting one device must not end the others.
@@ -139,6 +141,9 @@ export function createAuthService(client: ManagedAuthClient, { fetchProfile }: A
             first_name: input.firstName.trim(),
             last_name: input.lastName.trim(),
             phone: input.phone.trim(),
+            // The sign-up tick. The app turns it into a server-recorded acceptance at first sign-in
+            // (LegalConsentGate → POST /api/me/legal-acceptance); it is never authority by itself.
+            ...(input.acceptedLegalVersion ? { legal_version: input.acceptedLegalVersion, age_confirmed: true } : {}),
           },
         },
       })

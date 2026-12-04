@@ -2,7 +2,8 @@
  * Driver settings: who is signed in, documents and vehicle, help & safety, log out. Real data only.
  */
 
-import { Banknote, ChevronLeft, FileCheck2, LifeBuoy, LogOut, Truck } from 'lucide-react'
+import { Banknote, ChevronLeft, ExternalLink, FileCheck2, FileText, LifeBuoy, LogOut, ShieldCheck, Truck } from 'lucide-react'
+import { openExternal, PRIVACY_URL, TERMS_URL } from '../../lib/legal'
 import { useAuthStore } from '../../store/useAuthStore'
 import { driverVehicleSummary } from '../../lib/driverVehicle'
 import type { Driver } from '../../types'
@@ -54,6 +55,14 @@ export default function DriverSettingsScreen({ onBack, onOpenDocuments, onOpenVe
         <List>
           <ListRow icon={<LifeBuoy size={19} />} title="Help & Support" subtitle="Report a problem, get answers" onClick={onOpenHelp} />
           <SafetyMenuItem audience="driver" />
+        </List>
+      </section>
+
+      <section className="ui-section" aria-labelledby="driver-settings-legal">
+        <SectionHeader id="driver-settings-legal" title="Legal" />
+        <List>
+          <ListRow icon={<FileText size={19} />} title="Terms and Conditions" trailing={<ExternalLink size={16} aria-hidden="true" />} chevron={false} onClick={() => openExternal(TERMS_URL)} />
+          <ListRow icon={<ShieldCheck size={19} />} title="Privacy Policy" trailing={<ExternalLink size={16} aria-hidden="true" />} chevron={false} onClick={() => openExternal(PRIVACY_URL)} />
         </List>
       </section>
 

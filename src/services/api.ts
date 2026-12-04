@@ -77,6 +77,11 @@ export async function updateProfile(input: { firstName?: string; lastName?: stri
   return apiFetch('/me', { method: 'PATCH', body: JSON.stringify(input) })
 }
 
+/** Terms + Privacy accepted with the 18+ confirmation, for the version the server says is current. */
+export async function acceptLegal(version: string): Promise<ApiResponse<ApiProfile>> {
+  return apiFetch('/me/legal-acceptance', { method: 'POST', body: JSON.stringify({ version, ageConfirmed: true }) })
+}
+
 export async function deleteAccount(): Promise<ApiResponse<void>> {
   return apiFetch('/me', { method: 'DELETE' })
 }
@@ -340,7 +345,7 @@ export function getAuthState() { return { isAuthenticated: false, user: null, to
 
 export const apiService = {
   customerLogin, customerRegister, driverLogin, driverRegister, logout, getAuthState,
-  getProfile, updateProfile, deleteAccount, listVehicles, createVehicle, updateVehicle, deleteVehicle,
+  getProfile, updateProfile, acceptLegal, deleteAccount, listVehicles, createVehicle, updateVehicle, deleteVehicle,
   listServices, getServiceArea, quoteBooking, createBooking, listBookings, getBooking, updateBookingStatus, getActiveBooking, getDriverActiveBooking,
   listPendingRatings, submitRating, getSupportConfig, createSupportReport, listSupportReports,
   listJobMessages, sendJobMessage, markJobMessagesRead, blockJobParty,

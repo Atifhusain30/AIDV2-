@@ -10,6 +10,8 @@ import { AlertCircle, ArrowLeftRight, CheckCircle2, Eye, EyeOff, MailCheck } fro
 import AidBrand from '../brand/AidBrand'
 import Button from '../ui/Button'
 import { useAuthStore } from '../../store/useAuthStore'
+import { LEGAL_VERSION } from '../../lib/legal'
+import LegalConsentCheckbox from '../legal/LegalConsentCheckbox'
 
 type PortalRole = 'customer' | 'driver'
 
@@ -43,6 +45,8 @@ export default function AuthPortal({ role, onLoginSuccess, onSwitchRole }: AuthP
   const [lastName, setLastName] = useState('')
   const [phone, setPhone] = useState('')
   const [recoveryMessage, setRecoveryMessage] = useState('')
+  // Terms opening paragraph + §4: sign-up needs an explicit “I'm 18+ and I agree” tick.
+  const [agreed, setAgreed] = useState(false)
   const ids = { first: useId(), last: useId(), phone: useId(), email: useId(), password: useId(), message: useId() }
 
   const { customerLogin, customerRegister, driverLogin, driverRegister, requestPasswordReset, isLoading, error, notice, clearError } = useAuthStore()
@@ -57,14 +61,15 @@ export default function AuthPortal({ role, onLoginSuccess, onSwitchRole }: AuthP
     event.preventDefault()
     clearError()
     setRecoveryMessage('')
+    if (!isLogin && !agreed) return
 
     const success = isDriver
       ? isLogin
         ? await driverLogin(email, password)
-        : await driverRegister(email, password, firstName, lastName, phone)
+        : await driverRegister(email, password, firstName, lastName, phone, LEGAL_VERSION)
       : isLogin
         ? await customerLogin(email, password)
-        : await customerRegister(email, password, firstName, lastName, phone)
+        : await customerRegister(email, password, firstName, lastName, phone, LEGAL_VERSION)
 
     if (success) onLoginSuccess()
   }
@@ -170,6 +175,8 @@ export default function AuthPortal({ role, onLoginSuccess, onSwitchRole }: AuthP
                 </div>
               </div>
 
+              {!isLogin && <LegalConsentCheckbox checked={agreed} onChange={setAgreed} />}
+
               {problem && (
                 <p id={ids.message} className="ui-alert ui-alert--danger auth__message" role="alert"><AlertCircle size={16} aria-hidden="true" /> <span>{problem}</span></p>
               )}
@@ -177,7 +184,7 @@ export default function AuthPortal({ role, onLoginSuccess, onSwitchRole }: AuthP
                 <p id={ids.message} className="ui-alert auth__message auth__message--ok" role="status"><CheckCircle2 size={16} aria-hidden="true" /> <span>{notice}</span></p>
               )}
 
-              <Button type="submit" block size="lg" loading={isLoading} loadingLabel={isLogin ? 'Signing in…' : 'Creating account…'}>
+              <Button type="submit" block size="lg" disabled={!isLogin && !agreed} loading={isLoading} loadingLabel={isLogin ? 'Signing in…' : 'Creating account…'}>
                 {isLogin ? 'Sign in' : 'Create account'}
               </Button>
             </form>

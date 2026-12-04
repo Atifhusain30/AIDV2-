@@ -51,6 +51,9 @@ function mapProfile(row) {
     lastName: row.last_name,
     phone: row.phone,
     createdAt: row.created_at,
+    // Terms + Privacy acceptance (legal.js turns these into the `legal` status on GET /api/me).
+    legalAcceptedVersion: row.legal_accepted_version || null,
+    legalAcceptedAt: row.legal_accepted_at || null,
     // B15: ratings this person received (the average only from MIN_RATINGS_TO_SHOW on; see ratings.js).
     ...publicRating(row.rating_avg, row.rating_count),
     ...(row.role === 'driver' ? {
@@ -338,6 +341,17 @@ class PostgresRepository {
       where id = $1 returning id
     `, [userId, patch.firstName, patch.lastName, patch.phone]);
     // Re-read so the answer carries the same derived fields as GET /api/me (vehicle, ratings, job count).
+    return result.rows[0] ? this.getProfile(userId) : null;
+  }
+
+  /** Terms + Privacy accepted (version checked by the caller); the first 18+ confirmation is kept. */
+  async recordLegalAcceptance(userId, version) {
+    const result = await this.pool.query(`
+      update public.profiles
+      set legal_accepted_version = $2::text, legal_accepted_at = now(), age_confirmed_at = coalesce(age_confirmed_at, now())
+      where id = $1::uuid
+      returning id
+    `, [userId, version]);
     return result.rows[0] ? this.getProfile(userId) : null;
   }
 

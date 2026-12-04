@@ -123,6 +123,7 @@ export function AppModeSelector({
 import { BookingDetailModal } from './components/modals'
 import LocationConfirmModal from './components/modals/LocationConfirmModal'
 import ReceiptModal from './components/modals/ReceiptModal'
+import LegalConsentGate from './components/legal/LegalConsentGate'
 
 // Customer App Component
 function CustomerApp() {
@@ -512,6 +513,8 @@ function App() {
         />
       )
     }
+    // Terms + Privacy (+18) agreed for the current version before the app opens.
+    if (user?.legal?.needsAcceptance) return <LegalConsentGate legal={user.legal} />
     return <><CustomerApp /><AlertsExplainer /></>
   }
 
@@ -525,6 +528,7 @@ function App() {
         />
       )
     }
+    if (user?.legal?.needsAcceptance) return <LegalConsentGate legal={user.legal} />
     return <><DriverApp onLogout={handleLogout} /><AlertsExplainer /></>
   }
 
