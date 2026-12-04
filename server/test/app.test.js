@@ -258,6 +258,31 @@ test('quote endpoint returns the same price the booking will charge', async () =
   assert.equal(unauthenticated.status, 401);
 });
 
+test('A8: requests are only taken inside the Dallas–Fort Worth service area (pickup decides; drop-off may be outside)', async () => {
+  const { app, bookings } = buildHarness();
+  const area = await request(app).get('/api/service-area');
+  assert.equal(area.status, 200);
+  assert.deepEqual(area.body, { name: 'Dallas–Fort Worth', center: { lat: 32.7767, lng: -96.797 }, radiusMiles: 40, hours: '24/7' });
+
+  const austin = { address: 'Austin, TX', lat: 30.2672, lng: -97.7431 };
+  for (const path of ['/api/quotes', '/api/bookings']) {
+    const response = await request(app).post(path).set('Authorization', 'Bearer customerToken')
+      .send({ serviceType: 'battery_jump', location: austin });
+    assert.equal(response.status, 422, path);
+    assert.equal(response.body.code, 'outside_service_area');
+    assert.match(response.body.error, /isn't available here yet.*Dallas–Fort Worth/);
+  }
+  assert.equal(bookings.size, 0, 'no booking is created outside the area');
+
+  // Fort Worth is inside (≈31 mi); a tow from Dallas to Sherman (≈60 mi, outside the area) is still allowed.
+  const fortWorth = await request(app).post('/api/quotes').set('Authorization', 'Bearer customerToken')
+    .send({ serviceType: 'flat_tire', location: { address: 'Fort Worth, TX', lat: 32.7555, lng: -97.3308 } });
+  assert.equal(fortWorth.status, 200);
+  const towOut = await request(app).post('/api/quotes').set('Authorization', 'Bearer customerToken')
+    .send({ serviceType: 'towing', location: { address: 'Dallas', lat: 32.7767, lng: -96.797 }, dropoffLocation: { address: 'Sherman, TX', lat: 33.6357, lng: -96.6089 } });
+  assert.equal(towOut.status, 200);
+});
+
 test('service catalog marks which services can be requested now', async () => {
   const { app } = buildHarness();
   const response = await request(app).get('/api/services');

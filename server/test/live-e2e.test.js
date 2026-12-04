@@ -241,9 +241,14 @@ test('live Supabase customer → verified driver → document → completed book
     assert.deepEqual(noPosition.requests, []);
     assert.equal((await api(`/bookings/${bookingId}/accept`, driver.token, { method: 'POST' })).status, 409, 'accept needs a known position');
     assert.equal((await api('/drivers/requests?lat=999&lng=-96.8', driver.token)).status, 400, 'absurd coordinates are refused');
-    // A far request (Austin, ~180 mi away) is hidden and can't be accepted; the near one is listed with its distance.
+    // A8: outside the Dallas–Fort Worth service area (Austin) no request is created at all.
+    const outside = await api('/bookings', otherCustomer.token, { method: 'POST', body: JSON.stringify({ serviceType: 'battery_jump', location: { address: '1 Congress Ave, Austin', lat: 30.2672, lng: -97.7431 } }) });
+    assert.equal(outside.status, 422);
+    assert.equal((await outside.json()).code, 'outside_service_area');
+    // A far request (Denton: inside the area, ~44 road miles from this driver, beyond the 25-mile radius) is hidden
+    // and can't be accepted; the near one is listed with its distance.
     // (Another customer: the first customer's tow is still open, and one active request each — E4.)
-    const farResponse = await api('/bookings', otherCustomer.token, { method: 'POST', body: JSON.stringify({ serviceType: 'battery_jump', location: { address: '1 Congress Ave, Austin', lat: 30.2672, lng: -97.7431 } }) });
+    const farResponse = await api('/bookings', otherCustomer.token, { method: 'POST', body: JSON.stringify({ serviceType: 'battery_jump', location: { address: '215 E McKinney St, Denton', lat: 33.2148, lng: -97.1331 } }) });
     assert.equal(farResponse.status, 201);
     farBookingId = (await farResponse.json()).id;
     const requestsResponse = await api(`/drivers/requests?lat=32.78&lng=-96.8`, driver.token);
@@ -257,9 +262,9 @@ test('live Supabase customer → verified driver → document → completed book
     const farAccept = await api(`/bookings/${farBookingId}/accept`, driver.token, { method: 'POST' });
     assert.equal(farAccept.status, 403);
     assert.equal((await farAccept.json()).code, 'out_of_range');
-    const fromAustin = await (await api('/drivers/requests?lat=30.27&lng=-97.74', driver.token)).json();
-    assert.ok(fromAustin.requests.some((item) => item.id === farBookingId), 'the same request is visible to a driver near it');
-    assert.equal(fromAustin.requests.some((item) => item.id === bookingId), false, 'and the Dallas one is not');
+    const fromDenton = await (await api('/drivers/requests?lat=33.21&lng=-97.13', driver.token)).json();
+    assert.ok(fromDenton.requests.some((item) => item.id === farBookingId), 'the same request is visible to a driver near it');
+    assert.equal(fromDenton.requests.some((item) => item.id === bookingId), false, 'and the Dallas one is not');
     await pool.query('delete from public.bookings where id=$1', [farBookingId]);
     const back = await (await api('/drivers/requests?lat=32.78&lng=-96.8', driver.token)).json();
     const available = back.requests.find((item) => item.id === bookingId);

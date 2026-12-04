@@ -41,6 +41,7 @@ vi.mock('./services/api', () => {
       markJobMessagesRead: ok({ marked: 0 }), sendJobMessage: ok(null), blockJobParty: ok(null), createSupportReport: ok(null), submitRating: ok(null),
       updateBookingStatus: ok(null), getProfile: ok(null), deleteAccount: ok(null), updateDriverVehicle: ok(null),
       listPaymentMethods: ok({ enabled: false, methods: [] }),
+      getServiceArea: ok({ name: 'Dallas–Fort Worth', center: { lat: 32.7767, lng: -96.797 }, radiusMiles: 40, hours: '24/7' }),
     },
   }
 })

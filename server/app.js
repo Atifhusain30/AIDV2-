@@ -5,6 +5,7 @@ const {
   todayIso, parseIsoDate, cleanNotes, verificationReadiness, credentialsCurrent,
 } = require('./verification');
 const { quoteService, PricingError, TOWING } = require('./pricing');
+const { serviceAreaFromEnv, OUTSIDE_SERVICE_AREA_CODE } = require('./serviceArea');
 const { createPayments, PaymentError, DEFAULT_PAYMENT_CONFIG } = require('./payments');
 const { createPayouts } = require('./payouts');
 const { checkRequest, checkTransition, DEFAULT_REQUEST_EXPIRY_MINUTES } = require('./lifecycle');
@@ -97,7 +98,7 @@ function validVehicle(input) {
 
 function createApp({ auth, repository, stripe, stripeWebhookSecret, payments: injectedPayments, payouts: injectedPayouts, stripeV2, paymentConfig = DEFAULT_PAYMENT_CONFIG, publicUrl, documentStorage, accountAdmin, corsOrigin = DEFAULT_CORS_ORIGINS, requestRadiusMiles = radiusFromEnv(), ratingWindowDays = RATING_WINDOW_DAYS, supportContact = supportContactFromEnv(), chatMessagesPerMinute = MESSAGES_PER_MINUTE, clock = () => Date.now(),
   logger = silentLogger, rateLimits = rateLimitsFromEnv(), rateLimitStore, trustProxy = false, hsts = { enabled: false },
-  jsonBodyLimit = '100kb', documentMaxBytes = 10 * 1024 * 1024, realtime, realtimeEnabled = true }) {
+  jsonBodyLimit = '100kb', documentMaxBytes = 10 * 1024 * 1024, realtime, realtimeEnabled = true, serviceArea = serviceAreaFromEnv() }) {
   const app = express();
   // B11: realtime hub (realtime.js). One per app unless index.js passes a shared one (the expiry sweep uses it too).
   const hub = realtime || createRealtimeHub({ clock, radiusMiles: requestRadiusMiles, logger });
@@ -193,6 +194,8 @@ a{display:inline-block;margin-top:18px;padding:14px 22px;border-radius:14px;back
 
   app.use(express.json({ limit: jsonBodyLimit }));
   app.get('/api/services', (_req, res) => res.json(Object.values(SERVICE_CATALOG).map(publicService)));
+  // A8: public so the app can warn before a request is filled in; POST /quotes and /bookings enforce it.
+  app.get('/api/service-area', (_req, res) => res.json(serviceArea.toJSON()));
 
   async function authenticate(req, res, next) {
     const header = req.get('authorization') || '';
@@ -298,6 +301,8 @@ a{display:inline-block;margin-top:18px;padding:14px 22px;border-radius:14px;back
     if (!service) return { status: 400, error: 'Unsupported service type' };
     if (service.available === false) return { status: 409, error: `${service.name} is not available yet` };
     if (!validLocation(body.location)) return { status: 400, error: 'A valid service location is required' };
+    // A8: the pickup must be inside the launch area (a tow's drop-off may be outside it).
+    if (!serviceArea.contains(body.location)) return { status: 422, error: serviceArea.outsideMessage, code: OUTSIDE_SERVICE_AREA_CODE };
     if (body.dropoffLocation && !validLocation(body.dropoffLocation)) return { status: 400, error: 'Drop-off location is invalid' };
     const dropoff = service.requiresDropoff && body.dropoffLocation ? body.dropoffLocation : null;
     try {
@@ -311,7 +316,7 @@ a{display:inline-block;margin-top:18px;padding:14px 22px;border-radius:14px;back
   app.post('/api/quotes', authenticate, requireRole('customer'), limit.quote, (req, res, next) => {
     try {
       const priced = priceRequest(req.body);
-      if (priced.error) return res.status(priced.status).json({ error: priced.error });
+      if (priced.error) return res.status(priced.status).json({ error: priced.error, ...(priced.code ? { code: priced.code } : {}) });
       res.json({ serviceType: priced.service.id, ...priced.quote });
     } catch (error) { next(error); }
   });
@@ -319,7 +324,7 @@ a{display:inline-block;margin-top:18px;padding:14px 22px;border-radius:14px;back
   app.post('/api/bookings', authenticate, requireRole('customer'), limit.bookingCreate, async (req, res, next) => {
     try {
       const priced = priceRequest(req.body);
-      if (priced.error) return res.status(priced.status).json({ error: priced.error });
+      if (priced.error) return res.status(priced.status).json({ error: priced.error, ...(priced.code ? { code: priced.code } : {}) });
       const { service, dropoff, quote } = priced;
       if (req.body.vehicleId && !await repository.getVehicle(req.auth.identity.id, req.body.vehicleId)) {
         return res.status(400).json({ error: 'Vehicle is not available for this customer' });

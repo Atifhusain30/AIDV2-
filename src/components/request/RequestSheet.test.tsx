@@ -7,7 +7,7 @@ import * as bookingService from '../../services/bookingService'
 import { searchAddressSuggestions } from '../../services/locationService'
 import { usePaymentStore } from '../../store/usePaymentStore'
 
-vi.mock('../../services/api', () => ({ apiService: { listServices: vi.fn(), quoteBooking: vi.fn() } }))
+vi.mock('../../services/api', () => ({ apiService: { listServices: vi.fn(), quoteBooking: vi.fn(), getServiceArea: vi.fn() } }))
 vi.mock('../../services/bookingService', () => ({ requestAndStartBooking: vi.fn() }))
 vi.mock('../../services/locationService', () => ({
   searchAddressSuggestions: vi.fn(),
@@ -54,6 +54,39 @@ beforeEach(() => {
   vi.mocked(apiService.listServices).mockResolvedValue({ success: true, data: CATALOG as never })
   vi.mocked(bookingService.requestAndStartBooking).mockResolvedValue({ id: 'booking-1' } as never)
   vi.mocked(apiService.quoteBooking).mockResolvedValue({ success: true, data: { serviceType: 'towing', price: 162.5, distanceMiles: 20 } as never })
+  vi.mocked(apiService.getServiceArea).mockResolvedValue({ success: true, data: DFW })
+})
+const DFW = { name: 'Dallas–Fort Worth', center: { lat: 32.7767, lng: -96.797 }, radiusMiles: 40, hours: '24/7' }
+const AUSTIN = { lat: 30.2672, lng: -97.7431 }
+
+describe('A8: Dallas–Fort Worth service area', () => {
+  it('outside the area: says so on the location step and the location cannot be confirmed', async () => {
+    const sheet = open('battery_jump', { userLocationLabel: 'Congress Ave, Austin, TX', userCoords: AUSTIN })
+    expect(await within(sheet).findByText(/AID isn't available here yet\. We currently serve the Dallas–Fort Worth area\./)).toBeTruthy()
+    expect((within(sheet).getByRole('button', { name: /^confirm location/i }) as HTMLButtonElement).disabled).toBe(true)
+    expect(bookingService.requestAndStartBooking).not.toHaveBeenCalled()
+  })
+
+  it('outside the area on the details step (e.g. location changed elsewhere): Find a driver stays off', async () => {
+    const sheet = open('battery_jump', { modalStep: 2, userLocationLabel: 'Congress Ave, Austin, TX', userCoords: AUSTIN })
+    expect(await within(sheet).findByText(/AID isn't available here yet/)).toBeTruthy()
+    expect((within(sheet).getByRole('button', { name: /find a driver/i }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it('inside the area (Denton, ~30 mi out): no warning, request goes through', async () => {
+    const sheet = open('battery_jump')
+    await confirmLocation(sheet)
+    expect(within(sheet).queryByText(/isn't available here yet/)).toBeNull()
+    fireEvent.click(within(sheet).getByRole('button', { name: /find a driver · \$69/i }))
+    await waitFor(() => expect(bookingService.requestAndStartBooking).toHaveBeenCalled())
+  })
+
+  it('if the area cannot be loaded the app does not guess (the server still decides)', async () => {
+    vi.mocked(apiService.getServiceArea).mockResolvedValue({ success: false, error: 'offline' })
+    const sheet = open('battery_jump', { userLocationLabel: 'Congress Ave, Austin, TX', userCoords: AUSTIN })
+    await confirmLocation(sheet)
+    expect(within(sheet).queryByText(/isn't available here yet/)).toBeNull()
+  })
 })
 afterEach(() => { cleanup(); usePaymentStore.getState().reset() })
 

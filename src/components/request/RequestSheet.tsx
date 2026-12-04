@@ -32,6 +32,7 @@ import { Skeleton, SkeletonRows } from '../ui/Skeleton'
 import ChunkBoundary from '../ui/ChunkBoundary'
 import { RequestPaymentRow, usePaymentMethods } from '../payment/PaymentMethods'
 import { lazyWithRetry } from '../../lib/lazyWithRetry'
+import { isInsideServiceArea, isServiceArea, outsideAreaMessage, type ServiceArea } from '../../lib/serviceArea'
 
 /** One id per Request tap: a retried tap reuses the same card hold instead of placing a second one. */
 const newRequestId = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2, 12)}`)
@@ -179,10 +180,20 @@ export default function RequestSheet() {
     else setCatalogError(result.error || 'Unable to load prices.')
   }, [])
 
+  // A8: the launch area, so an outside pickup is caught on the location step. If it can't load, the
+  // app doesn't guess — the server still refuses outside pickups and its message is shown on submit.
+  const [area, setArea] = useState<ServiceArea | null>(null)
+  const loadArea = useCallback(async () => {
+    try {
+      const result = await apiService.getServiceArea()
+      if (result.success && isServiceArea(result.data)) setArea(result.data)
+    } catch { /* optional pre-check only */ }
+  }, [])
+
   useEffect(() => {
-    if (isOpen && !loaded.current) { loaded.current = true; void loadCatalog() }
+    if (isOpen && !loaded.current) { loaded.current = true; void loadCatalog(); void loadArea() }
     if (!isOpen) { setError(null); setSubmitting(false); setPending(null); setLocateError(null) }
-  }, [isOpen, loadCatalog])
+  }, [isOpen, loadCatalog, loadArea])
 
   const close = useCallback(() => {
     if (submitting) return
@@ -236,6 +247,9 @@ export default function RequestSheet() {
   const needsCard = payment.enabled && !payment.selectedId
   const cardsLoading = payment.status === 'loading' && !payment.cards.length
   const step = !serviceFormData.selectedService ? 0 : modalStep >= STEP_DETAILS && hasLocation ? STEP_DETAILS : STEP_LOCATION
+  const placeReady = Boolean(place && place.address !== 'Updating address…')
+  const placeOutside = Boolean(area && place && placeReady && !isInsideServiceArea(area, place))
+  const pickupOutside = Boolean(area && userCoords && !isInsideServiceArea(area, userCoords))
 
   const searchLocation = () => {
     setPendingReturnModal('services', STEP_LOCATION)
@@ -318,14 +332,14 @@ export default function RequestSheet() {
   let footer: JSX.Element | null = null
   if (catalog && service && step === STEP_LOCATION) {
     footer = (
-      <Button size="lg" block disabled={!place || place.address === 'Updating address…' || locating} onClick={confirmPlace}>
+      <Button size="lg" block disabled={!placeReady || placeOutside || locating} onClick={confirmPlace}>
         Confirm location <ArrowRight size={18} aria-hidden="true" />
       </Button>
     )
   } else if (catalog && service && step === STEP_DETAILS) {
     footer = (
       <>
-        <Button size="lg" block disabled={submitting || needsDropoff || price === null || needsCard || cardsLoading} loading={submitting} loadingLabel="Finding a driver…" onClick={() => void submit()}>
+        <Button size="lg" block disabled={submitting || needsDropoff || price === null || needsCard || cardsLoading || pickupOutside} loading={submitting} loadingLabel="Finding a driver…" onClick={() => void submit()}>
           {needsCard ? 'Add a card to request' : price === null ? `Find a driver · from ${formatPrice(service.basePrice)}` : `Find a driver · ${formatPrice(price)}`}
         </Button>
         <p>
@@ -413,6 +427,9 @@ export default function RequestSheet() {
               </button>
               {place && <p className="request-confirm__hint">Drag the pin to your exact spot.</p>}
               {locateError && <p className="ui-alert ui-alert--danger" role="alert"><AlertCircle size={15} aria-hidden="true" /> {locateError}</p>}
+              {placeOutside && area && (
+                <p className="ui-alert ui-alert--danger" role="alert"><AlertCircle size={15} aria-hidden="true" /> {outsideAreaMessage(area)} Move the pin or search for an address inside the area.</p>
+              )}
             </section>
           </>
         )}
@@ -475,7 +492,8 @@ export default function RequestSheet() {
 
             <RequestPaymentRow />
 
-            {quoteError && <p className="ui-alert ui-alert--danger request-error" role="alert"><AlertCircle size={16} aria-hidden="true" /> {quoteError}</p>}
+            {pickupOutside && area && <p className="ui-alert ui-alert--danger request-error" role="alert"><AlertCircle size={16} aria-hidden="true" /> {outsideAreaMessage(area)}</p>}
+            {quoteError && !pickupOutside && <p className="ui-alert ui-alert--danger request-error" role="alert"><AlertCircle size={16} aria-hidden="true" /> {quoteError}</p>}
             {error && <p className="ui-alert ui-alert--danger request-error" role="alert"><AlertCircle size={16} aria-hidden="true" /> {error}</p>}
           </>
         )}

@@ -5,6 +5,7 @@ import type { PendingRating, RatingInput } from '../lib/ratings'
 import type { SupportConfig, SupportReport } from '../lib/support'
 import type { BlockResult, ChatMessage, ChatPage } from '../lib/chat'
 import type { TicketResult } from '../lib/realtime'
+import type { ServiceArea } from '../lib/serviceArea'
 import { API_BASE_URL, normalizeApiBaseUrl } from './apiBase'
 import { currentSessionEpoch, reportUnauthorized, requestSignOut } from '../auth/sessionEpoch'
 import type { ApiProfile } from '../auth/serverProfile'
@@ -108,6 +109,11 @@ export interface ServiceOption extends Service {
 
 export async function listServices(): Promise<ApiResponse<ServiceOption[]>> {
   return apiFetch('/services')
+}
+
+/** A8: where AID takes requests (public; the server enforces it on quotes and bookings). */
+export async function getServiceArea(): Promise<ApiResponse<ServiceArea>> {
+  return apiFetch('/service-area')
 }
 
 export interface PriceQuote {
@@ -335,7 +341,7 @@ export function getAuthState() { return { isAuthenticated: false, user: null, to
 export const apiService = {
   customerLogin, customerRegister, driverLogin, driverRegister, logout, getAuthState,
   getProfile, updateProfile, deleteAccount, listVehicles, createVehicle, updateVehicle, deleteVehicle,
-  listServices, quoteBooking, createBooking, listBookings, getBooking, updateBookingStatus, getActiveBooking, getDriverActiveBooking,
+  listServices, getServiceArea, quoteBooking, createBooking, listBookings, getBooking, updateBookingStatus, getActiveBooking, getDriverActiveBooking,
   listPendingRatings, submitRating, getSupportConfig, createSupportReport, listSupportReports,
   listJobMessages, sendJobMessage, markJobMessagesRead, blockJobParty,
   getServiceRequests, acceptServiceRequest, updateDriverLocation, updateDriverOnlineStatus, updateDriverVehicle, createPaymentIntent,
